@@ -52,7 +52,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -1023,6 +1025,22 @@ constructor(
                                     } else {
                                         Dp.Unspecified
                                     }
+                                val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+                                val isLandscape =
+                                    LocalConfiguration.current.orientation ==
+                                        Configuration.ORIENTATION_LANDSCAPE
+                                val colorOSModifier =
+                                    if (isTablet) {
+                                        Modifier.fillMaxWidth()
+                                            .wrapContentWidth(
+                                                if (isLandscape) Alignment.End
+                                                else Alignment.CenterHorizontally
+                                            )
+                                            .widthIn(max = 420.dp)
+                                            .padding(horizontal = 16.dp)
+                                    } else {
+                                        Modifier.padding(horizontal = 23.dp)
+                                    }
                                 Box {
                                     GridAnchor()
                                     ColorOSQuickSettingsLayout(
@@ -1058,7 +1076,7 @@ constructor(
                                         },
                                         media = { mediaModifier -> ColorOSMedia(mediaModifier) },
                                         listening = isListening,
-                                        modifier = Modifier.padding(horizontal = 23.dp),
+                                        modifier = colorOSModifier,
                                         availableHeight = colorOSAvailableHeight,
                                         onFitChanged = {},
                                         headerHeight = maxOf(qsExtraPadding, 57.dp),
