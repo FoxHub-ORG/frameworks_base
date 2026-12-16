@@ -1140,7 +1140,7 @@ internal fun ColorOSHeaderButtons(
             Spacer(Modifier.size(ColorOSHeaderButtonSize))
         }
         Row(
-            horizontalArrangement = spacedBy(12.dp),
+            horizontalArrangement = spacedBy(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
             if (showSettings && onSettings != null) {
