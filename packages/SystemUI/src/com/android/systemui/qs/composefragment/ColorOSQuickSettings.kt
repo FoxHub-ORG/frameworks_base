@@ -1139,7 +1139,7 @@ internal fun ColorOSHeaderButtons(
             Spacer(Modifier.size(ColorOSHeaderButtonSize))
         }
         Row(
-            horizontalArrangement = spacedBy(10.dp),
+            horizontalArrangement = spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
             if (showSettings && onSettings != null) {
@@ -1179,7 +1179,11 @@ private fun ColorOSHeaderButton(
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val onLightImage by QsHeaderImageTint.lightFlow(region).collectAsState()
-    Expandable(
+    Box(
+        modifier = Modifier.requiredSize(ColorOSHeaderButtonSize),
+        contentAlignment = Alignment.Center,
+    ) {
+        Expandable(
         color = Color.Unspecified,
         shape = CircleShape,
         onClick = onClick,
@@ -1215,5 +1219,6 @@ private fun ColorOSHeaderButton(
                 modifier = Modifier.size(iconSize),
             )
         }
+    }
     }
 }

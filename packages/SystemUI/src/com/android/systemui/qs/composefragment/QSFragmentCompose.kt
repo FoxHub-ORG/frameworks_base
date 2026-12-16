@@ -1073,7 +1073,7 @@ constructor(
                                     if (isTablet) {
                                         Modifier.fillMaxWidth()
                                             .wrapContentWidth(
-                                                if (isLandscape) Alignment.End
+                                                if (isLandscape && dualShadeLayout) Alignment.End
                                                 else Alignment.CenterHorizontally
                                             )
                                             .widthIn(max = 420.dp)
