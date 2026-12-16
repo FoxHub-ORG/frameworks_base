@@ -150,6 +150,7 @@ import com.android.systemui.navigationbar.NavigationModeController;
 import com.android.systemui.navigationbar.views.NavigationBarView;
 import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.plugins.FalsingManager;
+import com.android.systemui.qs.LunarisQsMotion;
 import com.android.systemui.plugins.FalsingManager.FalsingTapListener;
 import com.android.systemui.plugins.qs.QS;
 import com.android.systemui.plugins.statusbar.StatusBarStateController;
@@ -376,6 +377,7 @@ public final class NotificationPanelViewController implements
     private final NotificationGutsManager mGutsManager;
     private final AlternateBouncerInteractor mAlternateBouncerInteractor;
     private final QuickSettingsControllerImpl mQsController;
+    private final DualShadeController mDualShadeController;
     private final TouchHandler mTouchHandler = new TouchHandler();
     private final BlurConfig mBlurConfig;
     private final WindowRootViewBlurInteractor mWindowRootViewBlurInteractor;
@@ -725,6 +727,7 @@ public final class NotificationPanelViewController implements
             Lazy<ShadeDisplaysRepository> shadeDisplaysRepository,
             WindowRootViewBlurInteractor windowRootViewBlurInteractor,
             TunerService tunerService,
+            DualShadeController dualShadeController,
             Context context) {
         mBlurConfig = blurConfig;
         mWindowRootViewBlurInteractor = windowRootViewBlurInteractor;
@@ -922,7 +925,105 @@ public final class NotificationPanelViewController implements
         mQsHeaderLayout = mView.requireViewById(R.id.layout_header);
         mQsHeaderImageView = mView.requireViewById(R.id.qs_header_image_view);
         mStatusBarHeaderMachine = new StatusBarHeaderMachine(context);
+        mDualShadeController = dualShadeController;
+        updateDualShadeAvailability();
+        mDualShadeController.setCallback(new DualShadeCallback());
         dumpManager.registerDumpable(this);
+    }
+
+    private void updateDualShadeAvailability() {
+        mDualShadeController.setAvailable(!mSplitShadeEnabled && mBarState == SHADE);
+    }
+
+    private void applyDualShadeProgress(float progress, boolean driveQs) {
+        final boolean active = mDualShadeController.isActive();
+        final float p = active && !isFullyCollapsed() ? progress : 0f;
+        final float width = mView.getWidth();
+        final float sign = mView.isLayoutRtl() ? -1f : 1f;
+        final float notificationsTranslation = active ? -sign * p * width : 0f;
+        mNotificationStackScrollLayoutController.setDualShadeTranslationX(notificationsTranslation);
+        mNotificationStackScrollLayoutController.setMaxAlphaForDualShade(
+                active ? 1f - LunarisQsMotion.panelSwipeAlpha(p) : 1f);
+        final boolean switching = active && mDualShadeController.isTransitioning()
+                && p > 0f && p < 1f;
+        mNotificationStackScrollLayoutController.setDualShadeSwitchArc(switching ? p : -1f,
+                mDualShadeController.isSwitchFromQs(), (int) width);
+        mQsController.setDualShadeSwitchArc(switching ? p : -1f,
+                mDualShadeController.isSwitchFromQs());
+        mScrimController.setNotificationsTranslationX(notificationsTranslation);
+        mQsController.applyDualShadeProgress(active ? p : 1f,
+                active ? sign * (1f - p) * width : 0f, active && driveQs);
+    }
+
+    private void updateQsExpandNotificationsAlpha() {
+        mNotificationStackScrollLayoutController.setMaxAlphaForQsExpand(
+                mQsController.isExpandImmediate() && !mQsController.getFullyExpanded() ? 0f : 1f);
+    }
+
+    private boolean canStartDualShadeSwipe(MotionEvent event, boolean qsPanel) {
+        if (!isFullyExpanded() || mHeightAnimator != null || isTracking()
+                || mQsController.isExpansionAnimating() || mQsController.isCustomizing()
+                || (mHeadsUpTouchHelper != null && mHeadsUpTouchHelper.isTrackingHeadsUp())
+                || mNotificationStackScrollLayoutController.isLongPressInProgress()) {
+            return false;
+        }
+        final float x = event.getX();
+        final float y = event.getY();
+        if (y < mQsController.getDualShadeHeaderBottom()) {
+            return true;
+        }
+        if (qsPanel) {
+            return !mQsController.isPointInQsContent(x, y);
+        }
+        ExpandableView child = mNotificationStackScrollLayoutController.getView()
+                .getChildAtRawPosition(event.getRawX(), event.getRawY());
+        return !(child instanceof ExpandableNotificationRow);
+    }
+
+    private final class DualShadeCallback implements DualShadeController.Callback {
+        @Override
+        public boolean canStartPanelSwipe(MotionEvent event, boolean qsPanel) {
+            return canStartDualShadeSwipe(event, qsPanel);
+        }
+
+        @Override
+        public int getPanelWidth() {
+            return mView.getWidth();
+        }
+
+        @Override
+        public boolean isLayoutRtl() {
+            return mView.isLayoutRtl();
+        }
+
+        @Override
+        public void onPanelSwipeStarted(MotionEvent event) {
+            if (isTracking()) {
+                MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                mTouchHandler.handleTouch(cancel);
+                cancel.recycle();
+            }
+            mQsController.setExpandImmediate(false);
+            setShowShelfOnly(false);
+            updateQsExpandNotificationsAlpha();
+            mNotificationStackScrollLayoutController.cancelLongPress();
+        }
+
+        @Override
+        public void onProgressChanged(float progress, boolean driveQs) {
+            applyDualShadeProgress(progress, driveQs);
+        }
+
+        @Override
+        public void onActiveChanged(boolean active) {
+            applyDualShadeProgress(0f, false);
+            if (active && !isFullyCollapsed() && mQsController.getExpanded()) {
+                mDualShadeController.snapToPanel(true);
+            }
+            mQsController.updateExpansion();
+            positionClockAndNotifications();
+        }
     }
 
     private void unlockAnimationFinished() {
@@ -1122,6 +1223,7 @@ public final class NotificationPanelViewController implements
                 }
                 onSplitShadeEnabledChanged();
             }
+            updateDualShadeAvailability();
 
             mSplitShadeFullTransitionDistance =
                     mResources.getDimensionPixelSize(R.dimen.split_shade_full_transition_distance);
@@ -1222,6 +1324,8 @@ public final class NotificationPanelViewController implements
                 // Quick settings are not on the top of the notifications
                 // when in split shade mode, so we should not add a padding for them
                 stackScrollerPadding = 0;
+            } else if (mDualShadeController.isActive()) {
+                stackScrollerPadding = mQsController.getDualShadeNotificationsTop();
             } else {
                 stackScrollerPadding = mQsController.getHeaderHeight();
             }
@@ -1521,6 +1625,13 @@ public final class NotificationPanelViewController implements
     }
 
     public void expandToQs() {
+        if (mDualShadeController.isActive()) {
+            if (!isFullyCollapsed() && !isCollapsing()) {
+                mDualShadeController.animateToPanel(true);
+                return;
+            }
+            mDualShadeController.snapToPanel(true);
+        }
         if (mQsController.isExpansionEnabled()) {
             mQsController.setExpandImmediate(true);
             setShowShelfOnly(true);
@@ -1552,6 +1663,13 @@ public final class NotificationPanelViewController implements
     public void expandToNotifications() {
         if (mSplitShadeEnabled && (isShadeFullyExpanded() || isExpandingOrCollapsing())) {
             return;
+        }
+        if (mDualShadeController.isActive()) {
+            if (!isFullyCollapsed() && !isCollapsing()) {
+                mDualShadeController.animateToPanel(false);
+                return;
+            }
+            mDualShadeController.snapToPanel(false);
         }
         if (mQsController.getExpanded()) {
             mQsController.flingQs(0, FLING_COLLAPSE);
@@ -2069,7 +2187,10 @@ public final class NotificationPanelViewController implements
         boolean qsShouldExpandWithHeadsUp = !mSplitShadeEnabled
                 || (!mHeadsUpManager.isTrackingHeadsUp().getValue()
                 || expandedHeight > mHeadsUpStartHeight);
-        if (goingBetweenClosedShadeAndExpandedQs && qsShouldExpandWithHeadsUp) {
+        boolean dualShadeOwnsQs = mDualShadeController.isActive()
+                && (mDualShadeController.isTransitioning() || !mQsController.isExpandImmediate());
+        if (goingBetweenClosedShadeAndExpandedQs && qsShouldExpandWithHeadsUp
+                && !dualShadeOwnsQs) {
             float qsExpansionFraction;
             if (mSplitShadeEnabled) {
                 qsExpansionFraction = 1;
@@ -2099,8 +2220,7 @@ public final class NotificationPanelViewController implements
         updatePanelExpanded();
         updateGestureExclusionRect();
 
-        mNotificationStackScrollLayoutController.setMaxAlphaForQsExpand(
-                mQsController.isExpandImmediate() && !mQsController.getFullyExpanded() ? 0f : 1f);
+        updateQsExpandNotificationsAlpha();
 
         if (mHeaderImageEnabled) {
             mView.post(() -> updateHeaderImage());
@@ -2115,6 +2235,9 @@ public final class NotificationPanelViewController implements
         if (isPanelExpanded() != isExpanded) {
             setExpandedOrAwaitingInputTransfer(isExpanded);
             updateSystemUiStateFlags();
+            if (mDualShadeController.isActive()) {
+                applyDualShadeProgress(mDualShadeController.getProgress(), false);
+            }
             if (!isExpanded) {
                 mQsController.closeQsCustomizer();
             }
@@ -3752,6 +3875,7 @@ public final class NotificationPanelViewController implements
             mBarState = statusBarState;
             ScrimUtils.get().setBarState(mBarState);
             mQsController.setBarState(statusBarState);
+            updateDualShadeAvailability();
 
             boolean fromShadeToKeyguard = statusBarState == KEYGUARD
                     && (oldState == SHADE || oldState == SHADE_LOCKED);
@@ -4054,6 +4178,7 @@ public final class NotificationPanelViewController implements
         }
         if (state == STATE_CLOSED) {
             mQsController.setExpandImmediate(false);
+            mDualShadeController.reset();
             // Close the status bar in the next frame so we can show the end of the animation.
             mView.post(mMaybeHideExpandedRunnable);
         }
@@ -4111,6 +4236,9 @@ public final class NotificationPanelViewController implements
             if (mCentralSurfaces.isBouncerShowing()) {
                 mShadeLog.v("NotificationPanelViewController MotionEvent intercepted: "
                         + "bouncer is showing");
+                return true;
+            }
+            if (mDualShadeController.onInterceptTouchEvent(event)) {
                 return true;
             }
             if (mCommandQueue.panelsEnabled()
@@ -4308,6 +4436,15 @@ public final class NotificationPanelViewController implements
                 mShadeLog.logMotionEvent(event,
                         "onTouch: ignore touch, bouncer scrimmed or showing over dream");
                 return false;
+            }
+
+            if (mDualShadeController.isActive()) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN && isFullyCollapsed()) {
+                    mDualShadeController.snapToPanel(false);
+                }
+                if (mDualShadeController.onTouchEvent(event)) {
+                    return true;
+                }
             }
 
             if ((mIsLockscreenDoubleTapEnabled && !mPulsing && !mDozing

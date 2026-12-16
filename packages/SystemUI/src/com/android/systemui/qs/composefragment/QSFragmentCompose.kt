@@ -72,17 +72,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.approachLayout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
@@ -162,6 +166,8 @@ import com.android.systemui.qs.composefragment.ui.toEditMode
 import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel
 import com.android.systemui.qs.footer.ui.compose.FooterActions
 import com.android.systemui.qs.panels.data.repository.QsPanelStyleRepository
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.ColorOSSwitchArc
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalColorOSSwitchArc
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
 import com.android.systemui.qs.panels.shared.model.QsPanelStyle
 import com.android.systemui.qs.panels.ui.compose.EditMode
@@ -241,7 +247,11 @@ constructor(
 
     private val qqsVisible = MutableStateFlow(false)
     private val qqsPositionOnRoot = Rect()
+    private val qsContentPositionOnRoot = Rect()
     private val composeViewPositionOnScreen = Rect()
+    private var dualShadeLayout by mutableStateOf(false)
+    private var switchArcProgress by mutableFloatStateOf(-1f)
+    private var switchArcFromQs by mutableStateOf(false)
     private val scrollState = ScrollState(0)
     private val locationTemp = IntArray(2)
     private var bottomBarPositionInRoot = IntRect(IntOffset(0, 0), 0)
@@ -687,6 +697,36 @@ constructor(
         return qqsVisible.value
     }
 
+    override fun setDualShade(dualShade: Boolean) {
+        dualShadeLayout = dualShade
+    }
+
+    override fun setDualShadeSwitchArc(progress: Float, fromQs: Boolean) {
+        switchArcProgress = progress
+        switchArcFromQs = fromQs
+    }
+
+    private fun Modifier.trackQsContentBounds(): Modifier = composed {
+        val rootView = LocalView.current.rootView
+        onGloballyPositioned { coordinates ->
+            val pos = coordinates.positionInWindow()
+            val rootLoc = IntArray(2)
+            rootView.getLocationInWindow(rootLoc)
+            val left = (pos.x - rootLoc[0]).toInt()
+            val top = (pos.y - rootLoc[1]).toInt()
+            qsContentPositionOnRoot.set(
+                left,
+                top,
+                left + coordinates.size.width,
+                top + coordinates.size.height,
+            )
+        }
+    }
+
+    override fun isPointInContent(x: Float, y: Float): Boolean {
+        return qsContentPositionOnRoot.contains(x.toInt(), y.toInt())
+    }
+
     override fun setQSContentPaddingBottom(padding: Int) {
         bottomContentPadding = padding
     }
@@ -1041,7 +1081,13 @@ constructor(
                                     } else {
                                         Modifier.padding(horizontal = 23.dp)
                                     }
-                                Box {
+                                CompositionLocalProvider(
+                                    LocalColorOSSwitchArc provides ColorOSSwitchArc(
+                                        progress = { switchArcProgress },
+                                        fromQs = { switchArcFromQs },
+                                    )
+                                ) {
+                                Box(Modifier.trackQsContentBounds()) {
                                     GridAnchor()
                                     ColorOSQuickSettingsLayout(
                                         tiles = containerViewModel.tileGridViewModel.tileViewModels,
@@ -1115,6 +1161,7 @@ constructor(
                                             }
                                         },
                                     )
+                                }
                                 }
                             } else {
                                 QuickSettingsLayout(

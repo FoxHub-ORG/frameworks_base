@@ -322,6 +322,9 @@ public class NotificationStackScrollLayoutController implements Dumpable {
     private float mMaxAlphaForRebind = 1.0f;
     private float mMaxAlphaFromView = 1.0f;
     private float mMaxAlphaForQsExpand = 1.0f;
+    private float mMaxAlphaForDualShade = 1.0f;
+    private float mTranslationX;
+    private float mDualShadeTranslationX;
 
     /**
      * Maximum alpha when to and from or sitting idle on the glanceable hub. Will be 1.0f when the
@@ -1140,7 +1143,18 @@ public class NotificationStackScrollLayoutController implements Dumpable {
 
     /** Set view x-translation */
     public void setTranslationX(float translationX) {
-        mView.setTranslationX(translationX);
+        mTranslationX = translationX;
+        mView.setTranslationX(mTranslationX + mDualShadeTranslationX);
+    }
+
+    /** Bows the rows with a running dual shade switch, see NotificationStackScrollLayout. */
+    public void setDualShadeSwitchArc(float progress, boolean fromQs, int width) {
+        mView.setSwitchArc(progress, fromQs, width);
+    }
+
+    public void setDualShadeTranslationX(float translationX) {
+        mDualShadeTranslationX = translationX;
+        mView.setTranslationX(mTranslationX + mDualShadeTranslationX);
     }
 
     public int indexOfChild(View view) {
@@ -1477,6 +1491,15 @@ public class NotificationStackScrollLayoutController implements Dumpable {
         updateAlpha();
     }
 
+    /** Max alpha while the notifications panel is hidden on the QS side of dual shade. */
+    public void setMaxAlphaForDualShade(float alpha) {
+        if (mMaxAlphaForDualShade == alpha) {
+            return;
+        }
+        mMaxAlphaForDualShade = alpha;
+        updateAlpha();
+    }
+
     /**
      * Max alpha for rebind.
      *
@@ -1522,6 +1545,7 @@ public class NotificationStackScrollLayoutController implements Dumpable {
             newAlpha = Math.min(newAlpha, mMaxAlphaForGlanceableHub);
             newAlpha = Math.min(newAlpha, mMaxAlphaForKeyguard);
             newAlpha = Math.min(newAlpha, mMaxAlphaForQsExpand);
+            newAlpha = Math.min(newAlpha, mMaxAlphaForDualShade);
             mView.setAlpha(newAlpha);
         }
     }

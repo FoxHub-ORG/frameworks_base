@@ -34,6 +34,9 @@
 
     <bool name="config_use_large_screen_shade_header">true</bool>
 
+    <!-- Enable dual shade (left notifications, right QS) by default on tablets -->
+    <bool name="config_use_dual_shade_by_default">true</bool>
+
     <!-- Whether to show bottom sheets edge to edge -->
     <bool name="config_edgeToEdgeBottomSheetDialog">false</bool>
 

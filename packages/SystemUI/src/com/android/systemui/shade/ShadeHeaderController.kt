@@ -178,6 +178,10 @@ constructor(
     private val systemIconsHoverContainer: View =
         header.requireViewById(R.id.hover_system_icons_container)
 
+    /** AOSP's dual shade header chips, behind the slim header row. */
+    private val dualShadeChips =
+        DualShadeHeaderChips(header, listOf(clock, date), systemIconsHoverContainer, date)
+
     private var cutout: DisplayCutout? = null
     private var lastInsets: WindowInsets? = null
     private var nextAlarmIntent: PendingIntent? = null
@@ -232,7 +236,7 @@ constructor(
     var shadeExpandedFraction = -1f
         set(value) {
             if (qsVisible && field != value) {
-                header.alpha = ShadeInterpolation.getContentAlpha(value)
+                header.alpha = ShadeInterpolation.getContentAlpha(value) * dualShadeSideAlpha
                 field = value
                 updateIgnoredSlots()
             }
@@ -371,6 +375,9 @@ constructor(
     }
     
     override fun onInit() {
+        header.clipChildren = false
+        header.clipToPadding = false
+        header.background = dualShadeChips
         variableDateViewControllerFactory.create(date as VariableDateView).init()
 
         val fgColor = getFgColor()
@@ -603,6 +610,46 @@ constructor(
         updateBatteryMode()
     }
 
+    fun setDualShadeChips(shown: Boolean, progress: Float) {
+        val wasShown = dualShadeChips.shown
+        dualShadeChips.update(shown, progress)
+        if (shown == wasShown) return
+        if (shown) {
+            systemIconsHoverContainer.isClickable = true
+            systemIconsHoverContainer.setOnClickListener { switchWithChip(true) }
+        } else if (!largeScreenActive) {
+            systemIconsHoverContainer.setOnClickListener(null)
+            systemIconsHoverContainer.isClickable = false
+        }
+        updateScrollY()
+    }
+
+    private var dualShadeSideAlpha = 1f
+
+    fun setDualShadeSideHeader(alpha: Float, translationX: Float) {
+        header.translationX = translationX
+        if (dualShadeSideAlpha == alpha) return
+        dualShadeSideAlpha = alpha
+        if (qsVisible && shadeExpandedFraction >= 0f) {
+            header.alpha = ShadeInterpolation.getContentAlpha(shadeExpandedFraction) * alpha
+        }
+    }
+
+    fun interface DualShadeChipClickListener {
+        fun onChipClicked(toQs: Boolean)
+    }
+
+    var dualShadeChipClickListener: DualShadeChipClickListener? = null
+
+    private fun switchWithChip(toQs: Boolean): Boolean {
+        if (!dualShadeChips.shown) return false
+        val onQs = dualShadeChips.progress >= 0.5f
+        if (onQs == toQs) return false
+        val listener = dualShadeChipClickListener ?: return false
+        listener.onChipClicked(toQs)
+        return true
+    }
+
     private fun updateBatteryMode() {
         qsBatteryModeController.getBatteryMode(cutout, qsExpandedFraction)?.let {
             showBatteryEstimate.value = it == MODE_ESTIMATE
@@ -611,7 +658,7 @@ constructor(
 
     private fun updateScrollY() {
         if (!largeScreenActive) {
-            header.scrollY = qsScrollY
+            header.scrollY = if (dualShadeChips.shown) 0 else qsScrollY
         }
     }
 
@@ -657,8 +704,13 @@ constructor(
         } else {
             logInstantEvent("Small screen constraints set")
             header.setTransition(HEADER_TRANSITION_ID)
-            systemIconsHoverContainer.setOnClickListener(null)
-            systemIconsHoverContainer.isClickable = false
+            if (dualShadeChips.shown) {
+                systemIconsHoverContainer.isClickable = true
+                systemIconsHoverContainer.setOnClickListener { switchWithChip(true) }
+            } else {
+                systemIconsHoverContainer.setOnClickListener(null)
+                systemIconsHoverContainer.isClickable = false
+            }
         }
 
         lastInsets?.let { updateConstraintsForInsets(header, it) }

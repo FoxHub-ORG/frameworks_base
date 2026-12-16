@@ -7024,7 +7024,39 @@ public class NotificationStackScrollLayout
         }
     }
 
+    private float mSwitchArcProgress = -1f;
+    private boolean mSwitchArcFromQs;
+    private int mSwitchArcWidth;
+
+    public void setSwitchArc(float progress, boolean fromQs, int width) {
+        if (progress == mSwitchArcProgress && fromQs == mSwitchArcFromQs
+                && width == mSwitchArcWidth) {
+            return;
+        }
+        mSwitchArcProgress = progress;
+        mSwitchArcFromQs = fromQs;
+        mSwitchArcWidth = width;
+        invalidate();
+    }
+
+    private int prepareSwitchArcCanvas(Canvas canvas, View child) {
+        if (mSwitchArcProgress < 0f) return -1;
+        float depth = (getTop() + child.getY()) / Math.max(1f, getRootView().getHeight());
+        float translation = com.android.systemui.qs.LunarisQsMotion.panelRowOffset(
+                mSwitchArcProgress, mSwitchArcFromQs, depth, mSwitchArcWidth);
+        int saveCount = canvas.save();
+        canvas.translate(translation, 0f);
+        return saveCount;
+    }
+
     private void applyClipToCanvas(Canvas canvas) {
+        if (mSwitchArcProgress >= 0f && mShouldUseRoundedRectClipping) {
+            android.graphics.RectF bounds = new android.graphics.RectF();
+            mRoundedClipPath.computeBounds(bounds, true);
+            canvas.clipRect(bounds.left - mSwitchArcWidth, bounds.top,
+                    bounds.right + mSwitchArcWidth, bounds.bottom);
+            return;
+        }
         if (mShouldUseRoundedRectClipping) {
             // clip by the positive path if it is defined
             canvas.clipPath(mRoundedClipPath);
@@ -7037,6 +7069,15 @@ public class NotificationStackScrollLayout
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        int arcSave = prepareSwitchArcCanvas(canvas, child);
+        try {
+            return drawChildUnbowed(canvas, child, drawingTime);
+        } finally {
+            if (arcSave >= 0) canvas.restoreToCount(arcSave);
+        }
+    }
+
+    private boolean drawChildUnbowed(Canvas canvas, View child, long drawingTime) {
         boolean shouldUseClipping =
                 mShouldUseRoundedRectClipping || mShouldUseNegativeRoundedRectClipping;
         if (mBlurEffect != null) {
