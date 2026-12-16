@@ -683,6 +683,8 @@
 
     <!-- Whether to enable dual shade (left notifications, right QS) by default -->
     <bool name="config_use_dual_shade_by_default">false</bool>
+    <!-- Percentage of screen width from the end edge that opens QS in dual shade -->
+    <integer name="config_dual_shade_qs_swipe_area">25</integer>
 
     <!-- Whether to force split shade. This value has effect only when flag
     lockscreen.enable_landscape is enabled. -->

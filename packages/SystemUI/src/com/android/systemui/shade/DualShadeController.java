@@ -96,9 +96,8 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
         mDefaultEnabled = context.getResources().getBoolean(
                 R.bool.config_use_dual_shade_by_default);
         mEnabled = mDefaultEnabled;
-        float splitRatio = context.getResources().getFloat(
-                R.dimen.config_invocationGestureSplitRatio);
-        mDefaultQsSwipeArea = clampSwipeArea(Math.round((1f - splitRatio) * 100f));
+        mDefaultQsSwipeArea = clampSwipeArea(context.getResources().getInteger(
+                R.integer.config_dual_shade_qs_swipe_area));
         mQsSwipeArea = mDefaultQsSwipeArea;
         ViewConfiguration configuration = ViewConfiguration.get(context);
         mTouchSlop = configuration.getScaledTouchSlop();
