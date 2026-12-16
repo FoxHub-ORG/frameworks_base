@@ -7704,10 +7704,17 @@ public final class Settings {
         public static final String QQS_TILES_ROWS = "qqs_tiles_rows";
 
         /**
-         * Whether to use classic QS panel style for tiles
+         * QS panel style: 0 for default card style, 1 for classic style, 2 for ColorOS style
          * @hide
          */
         public static final String QS_PANEL_STYLE = "qs_panel_style";
+
+        /**
+         * Whether the media card of the ColorOS QS panel style shows the album art over the
+         * whole card (1) or as a thumbnail at the top left (0)
+         * @hide
+         */
+        public static final String QS_COLOROS_MEDIA_ART_FILL = "qs_coloros_media_art_fill";
 
         /**
          * Whether to hide label under tiles in classic QS panel style

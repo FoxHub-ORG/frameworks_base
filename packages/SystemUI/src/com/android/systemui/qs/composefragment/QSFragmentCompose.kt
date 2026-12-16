@@ -18,6 +18,7 @@ package com.android.systemui.qs.composefragment
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.Canvas
@@ -36,6 +37,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement.spacedBy
@@ -80,6 +82,7 @@ import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -110,6 +113,7 @@ import com.android.compose.animation.scene.SceneTransitionLayoutState
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.compose.animation.scene.rememberMutableSceneTransitionLayoutState
 import com.android.compose.animation.scene.transitions
+import com.android.compose.gesture.effect.rememberColorOSOverscrollEffectFactory
 import com.android.compose.gesture.gesturesDisabled
 import com.android.compose.modifiers.height
 import com.android.compose.modifiers.padding
@@ -127,15 +131,22 @@ import com.android.systemui.dump.DumpManager
 import com.android.systemui.initOnBackPressedDispatcherOwner
 import com.android.systemui.keyboard.shortcut.ui.composable.InteractionsConfig
 import com.android.systemui.keyboard.shortcut.ui.composable.ProvideShortcutHelperIndication
+import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.lifecycle.setSnapshotBinding
 import com.android.systemui.log.table.TableLogBuffer
+import com.android.systemui.media.controls.domain.pipeline.MediaDataManager
+import com.android.systemui.media.controls.shared.model.MediaData
 import com.android.systemui.media.controls.ui.view.MediaHost
+import com.android.systemui.media.dialog.MediaOutputDialogManager
 import com.android.systemui.media.remedia.shared.flag.MediaControlsInComposeFlag
+import com.android.systemui.media.remedia.ui.compose.LegacyMediaSource
+import com.android.systemui.media.remedia.ui.compose.LocalLegacyMediaSource
 import com.android.systemui.media.remedia.ui.compose.Media
 import com.android.systemui.media.remedia.ui.compose.MediaPresentationStyle
 import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
+import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.plugins.qs.QS
 import com.android.systemui.plugins.qs.QSContainerController
 import com.android.systemui.qs.composefragment.SceneKeys.QuickQuickSettings
@@ -148,7 +159,9 @@ import com.android.systemui.qs.composefragment.ui.quickQuickSettingsToQuickSetti
 import com.android.systemui.qs.composefragment.ui.toEditMode
 import com.android.systemui.qs.composefragment.viewmodel.QSFragmentComposeViewModel
 import com.android.systemui.qs.footer.ui.compose.FooterActions
+import com.android.systemui.qs.panels.data.repository.QsPanelStyleRepository
 import com.android.systemui.qs.panels.shared.model.QSFragmentComposeClippingTableLog
+import com.android.systemui.qs.panels.shared.model.QsPanelStyle
 import com.android.systemui.qs.panels.ui.compose.EditMode
 import com.android.systemui.qs.panels.ui.compose.INFINITY_QS_STYLE_INFINITY_X
 import com.android.systemui.qs.panels.ui.compose.INFINITY_QS_STYLE_OXYGENOS
@@ -156,12 +169,16 @@ import com.android.systemui.qs.panels.ui.compose.INFINITY_QS_STYLE_STOCK
 import com.android.systemui.qs.panels.ui.compose.InfinityQSModule
 import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.compose.TileGrid
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.InfiniteGridLayout
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalColorOSQsStyle
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalQsPanelStyle
 import com.android.systemui.qs.panels.ui.compose.rememberInfinityQsStyle
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.ui.composable.QuickSettingsShade
 import com.android.systemui.qs.ui.composable.QuickSettingsShade.systemGestureExclusionInShade
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
 import com.android.systemui.res.R
+import com.android.settingslib.volume.domain.interactor.AudioVolumeInteractor
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.policy.ConfigurationController
 import com.android.systemui.statusbar.policy.ConfigurationController.ConfigurationListener
@@ -203,6 +220,12 @@ constructor(
     @Background private val backgroundDispatcher: CoroutineDispatcher,
     @ShadeDisplayAware private val configurationController: ConfigurationController,
     private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
+    private val infiniteGridLayout: InfiniteGridLayout,
+    private val audioVolumeInteractor: AudioVolumeInteractor,
+    private val mediaDataManager: MediaDataManager,
+    private val activityStarter: ActivityStarter,
+    private val mediaOutputDialogManager: MediaOutputDialogManager,
+    private val qsPanelStyleRepository: QsPanelStyleRepository,
 ) : LifecycleFragment(), QS, Dumpable {
 
     private val scrollListener = MutableStateFlow<QS.ScrollListener?>(null)
@@ -221,6 +244,13 @@ constructor(
     private val locationTemp = IntArray(2)
     private var bottomBarPositionInRoot = IntRect(IntOffset(0, 0), 0)
     private var bottomContentPadding by mutableIntStateOf(0)
+    private val colorOSMediaSessions = ColorOSMediaSessions()
+    private val legacyMediaSource =
+        LegacyMediaSource(
+            current = { colorOSMediaSessions.current },
+            open = { intent -> activityStarter.postStartActivityDismissingKeyguard(intent) },
+            outputSwitcher = { mediaData -> showMediaOutput(mediaData) },
+        )
     private val containerView: FrameLayoutTouchPassthrough?
         get() = view as? FrameLayoutTouchPassthrough
 
@@ -236,6 +266,12 @@ constructor(
 
         setListenerCollections()
         lifecycleScope.launch { viewModel.activate() }
+        mediaDataManager.addListener(colorOSMediaSessions)
+    }
+
+    override fun onDestroy() {
+        mediaDataManager.removeListener(colorOSMediaSessions)
+        super.onDestroy()
     }
 
     override fun onCreateView(
@@ -318,11 +354,17 @@ constructor(
                             // by the composables.
                             .thenIf(viewModel.showingMirror) { Modifier.gesturesDisabled() }
                 ) {
+                    val panelStyle by
+                        qsPanelStyleRepository.style.collectAsStateWithLifecycle()
+                    val colorOSStyle = panelStyle == QsPanelStyle.COLOROS
                     CompositionLocalProvider(
                         LocalBlurEnabled provides blurEnabled,
                         LocalQsScrolling provides scrollState.isScrollInProgress,
+                        LocalQsPanelStyle provides panelStyle,
+                        LocalColorOSQsStyle provides colorOSStyle,
+                        LocalLegacyMediaSource provides legacyMediaSource,
                     ) {
-                        CollapsableQuickSettingsSTL()
+                        ColorOSOverscroll { CollapsableQuickSettingsSTL() }
                     }
                 }
             }
@@ -965,31 +1007,168 @@ constructor(
                                         end = qsHorizontalMargin(),
                                     )
                         ) {
-                            QuickSettingsLayout(
-                                brightness =
-                                    if (viewModel.isBrightnessSliderVisible) {
-                                        BrightnessSlider
+                            if (LocalColorOSQsStyle.current) {
+                                val density = LocalDensity.current
+                                val colorOSAvailableHeight =
+                                    if (viewModel.qsScrollHeight > 0) {
+                                        with(density) {
+                                            (viewModel.qsScrollHeight -
+                                                    qqsPadding -
+                                                    qsExtraPadding.roundToPx() -
+                                                    QuickSettingsShade.Dimensions.VerticalPadding
+                                                        .roundToPx() -
+                                                    8.dp.roundToPx())
+                                                .toDp()
+                                        }
                                     } else {
-                                        {}
-                                    },
-                                tiles = TileGrid,
-                                media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
-                            )
+                                        Dp.Unspecified
+                                    }
+                                Box {
+                                    GridAnchor()
+                                    ColorOSQuickSettingsLayout(
+                                        tiles = containerViewModel.tileGridViewModel.tileViewModels,
+                                        gridLayout = containerViewModel.tileGridViewModel.gridLayout,
+                                        infiniteGridLayout = infiniteGridLayout,
+                                        brightnessViewModel =
+                                            containerViewModel.brightnessSliderViewModel,
+                                        audioVolumeInteractor = audioVolumeInteractor,
+                                        showMedia =
+                                            viewModel.qsMediaVisible &&
+                                                colorOSMediaSessions.current != null,
+                                        mediaHost = { hostModifier ->
+                                            if (viewModel.qsMediaVisible) {
+                                                MediaObject(
+                                                    mediaHost = viewModel.qsMediaHost,
+                                                    modifier =
+                                                        hostModifier.graphicsLayer { alpha = 0f },
+                                                    mediaViewModelFactory =
+                                                        viewModel.mediaViewModelFactory,
+                                                    mediaPresentationStyle =
+                                                        MediaPresentationStyle.Compressed,
+                                                    onSwipeToDismiss =
+                                                        viewModel::onMediaSwipeToDismiss,
+                                                    behavior = viewModel.qsMediaUiBehavior,
+                                                    visible = isListening,
+                                                    location =
+                                                        com.android.systemui.media.remedia.ui
+                                                            .compose.Media.Location.QS,
+                                                    expansion = { 0f },
+                                                )
+                                            }
+                                        },
+                                        media = { mediaModifier -> ColorOSMedia(mediaModifier) },
+                                        listening = isListening,
+                                        modifier = Modifier.padding(horizontal = 23.dp),
+                                        availableHeight = colorOSAvailableHeight,
+                                        onFitChanged = {},
+                                        headerHeight = maxOf(qsExtraPadding, 57.dp),
+                                        header = {
+                                            val settings by
+                                                viewModel.footerActionsViewModel.settings
+                                                    .collectAsStateWithLifecycle(null)
+                                            ColorOSHeaderButtons(
+                                                onEdit = {
+                                                    containerViewModel.editModeViewModel
+                                                        .startEditing()
+                                                },
+                                                onSettings = settings?.onClick,
+                                                onEditLongClick = settings?.onLongClick,
+                                                onPowerMenu =
+                                                    viewModel.footerActionsViewModel.power?.onClick,
+                                            )
+                                        },
+                                        onOpenDevices = {
+                                            activityStarter.postStartActivityDismissingKeyguard(
+                                                Intent(Settings.ACTION_BLUETOOTH_SETTINGS),
+                                                /* delay= */ 0,
+                                            )
+                                        },
+                                        expansion = {
+                                            viewModel.expansionState.progress *
+                                                viewModel.panelExpansionFraction
+                                        },
+                                        glassAlpha = {
+                                            if (viewModel.isQsVisibleAndAnyShadeExpanded &&
+                                                !viewModel.isEditing
+                                            ) {
+                                                viewModel.viewAlpha
+                                            } else {
+                                                0f
+                                            }
+                                        },
+                                    )
+                                }
+                            } else {
+                                QuickSettingsLayout(
+                                    brightness =
+                                        if (viewModel.isBrightnessSliderVisible) {
+                                            BrightnessSlider
+                                        } else {
+                                            {}
+                                        },
+                                    tiles = TileGrid,
+                                    media = Media,
+                                    mediaInRow = viewModel.qsMediaInRow,
+                                )
+                            }
                         }
                     }
                 }
-                QuickSettingsTheme {
-                    Element(
-                        Elements.FooterActions,
-                        Modifier.sysuiResTag(ResIdTags.qsFooterActions),
-                    ) {
-                        FooterActions(viewModel = viewModel.footerActionsViewModel)
+                if (!LocalColorOSQsStyle.current) {
+                    QuickSettingsTheme {
+                        Element(
+                            Elements.FooterActions,
+                            Modifier.sysuiResTag(ResIdTags.qsFooterActions),
+                        ) {
+                            FooterActions(viewModel = viewModel.footerActionsViewModel)
+                        }
                     }
                 }
             }
             Spacer(Modifier.height { bottomContentPadding }.fillMaxWidth())
         }
+    }
+
+    @Composable
+    private fun ColorOSMedia(mediaModifier: Modifier) {
+        val data = colorOSMediaSessions.current ?: return
+        val colorOSArtFill by
+            qsPanelStyleRepository.colorOSMediaArtFill.collectAsStateWithLifecycle()
+        ColorOSMediaCard(
+            data = data,
+            artFill = colorOSArtFill,
+            onOpen = { intent -> activityStarter.postStartActivityDismissingKeyguard(intent) },
+            onOutputSwitcher = ::showMediaOutput,
+            modifier = mediaModifier,
+        )
+    }
+
+    private fun showMediaOutput(mediaData: MediaData) {
+        val deviceIntent = mediaData.device?.intent
+        if (deviceIntent != null) {
+            if (deviceIntent.isActivity) {
+                activityStarter.postStartActivityDismissingKeyguard(deviceIntent)
+            }
+        } else {
+            mediaOutputDialogManager.createAndShow(
+                mediaData.packageName,
+                /* aboveStatusBar= */ true,
+                /* view= */ null,
+                UserHandle.getUserHandleForUid(mediaData.appUid),
+                mediaData.token,
+                /* useSystemColors= */ false,
+            )
+        }
+    }
+
+    @Composable
+    private fun ColorOSOverscroll(content: @Composable () -> Unit) {
+        val default = LocalOverscrollFactory.current
+        val colorOS = rememberColorOSOverscrollEffectFactory()
+        CompositionLocalProvider(
+            LocalOverscrollFactory provides if (LocalColorOSQsStyle.current) colorOS else default,
+            content = content,
+        )
     }
 
     @Composable

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2026 The Evolution X Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- ColorOS QS panel -->
+    <string name="qs_coloros_no_media">No media</string>
+    <string name="qs_coloros_my_devices">My devices</string>
+    <string name="qs_coloros_my_devices_hint">Tap to open</string>
+    <string name="qs_coloros_edit_title">Edit tiles</string>
+    <string name="qs_coloros_edit_hint">Drag tiles into your panel</string>
+    <string name="qs_coloros_edit_remove_hint">Tap - to remove a tile</string>
+    <string name="qs_coloros_edit_pinned">Top tiles</string>
+    <string name="qs_coloros_edit_pinned_pick">Pick a tile for this slot</string>
+    <string name="qs_coloros_edit_pinned_default">Reset to default</string>
+    <string name="qs_coloros_edit_added">In panel</string>
+    <string name="qs_coloros_edit_more">More tiles</string>
+    <string name="qs_coloros_edit_empty_added">Tap + below to add tiles</string>
+    <string name="qs_coloros_edit_empty_more">All tiles are in the panel</string>
+</resources>

@@ -28,22 +28,33 @@ import android.text.TextUtils
 import android.util.PathParser
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable as ComposeAnimatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -53,6 +64,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -71,6 +84,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.DefaultAlpha
@@ -83,6 +98,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -107,6 +123,10 @@ import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.ui.compose.Icon
 import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.cos.CosSpotLightSmall
+import com.android.systemui.cos.cosPress
+import com.android.systemui.cos.cosSpotLight
+import com.android.systemui.cos.cosTileLottie
 import com.android.systemui.flags.DesktopSizing
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.SideIconHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.SideIconWidth
@@ -124,6 +144,32 @@ import platform.test.motion.compose.values.motionTestValues
 
 private const val TEST_TAG_TILE_ICON = "qs_tile_icon"
 private const val TEST_TAG_TOGGLE = "qs_tile_toggle_target"
+
+/** White of an active ColorOS bubble on a dark panel, a touch short of opaque like ColorOS. */
+internal val ColorOSActiveFill = Color(0xF2FFFFFF)
+
+/** White fill of the ColorOS sliders, which lets a little of the glass show through. */
+internal val ColorOSSliderFill = Color(0xF7FFFFFF)
+
+/** Glass rim of ColorOS tiles, lit from the top left and the bottom right. */
+internal val ColorOSTileRim =
+    Brush.linearGradient(
+        0f to Color.White.copy(alpha = 0.30f),
+        0.3f to Color.White.copy(alpha = 0.05f),
+        0.7f to Color.White.copy(alpha = 0.05f),
+        1f to Color.White.copy(alpha = 0.22f),
+    )
+
+/** Glass rim of ColorOS tiles on the light panel. */
+internal val ColorOSTileRimLight = SolidColor(Color.White.copy(alpha = 0.95f))
+
+/** The rim of ColorOS tiles that are drawn without a blur region, for the theme of the panel. */
+@Composable
+internal fun colorOSTileRim(): Brush =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) ColorOSTileRim
+    else ColorOSTileRimLight
+
+internal val LocalColorOSTileSize = compositionLocalOf { CommonTileDefaults.ColorOSTileHeight }
 private const val TEST_TAG_SMALL = "qs_tile_small"
 private const val TEST_TAG_LARGE = "qs_tile_large"
 
@@ -136,8 +182,15 @@ fun ClassicTileContent(
     colors: TileColors,
     labelHide: Boolean,
     modifier: Modifier = Modifier,
+    rim: Brush? = null,
+    glass: Boolean = false,
+    chevron: Boolean = false,
+    pressSource: InteractionSource? = null,
+    lottieSpec: String? = null,
+    active: Boolean = false,
 ) {
     val isNoBackground = iconShapeKey in QSTileIconShapes.NO_BACKGROUND_KEYS
+    val onGlass = glass && !isNoBackground
     val iconShape = remember(iconShapeKey) {
         QSTileIconShapes.shapeForKey(iconShapeKey)
     }
@@ -155,22 +208,59 @@ fun ClassicTileContent(
         }
     }
 
-    val animatedColor by animateColorAsState(colors.background, label = "QSTileCircleBgColor")
+    val colorOS = rim != null
+    val animatedColor by animateToggleColor(colors.background, colorOS, "QSTileCircleBgColor")
     val animatedOutlineColor by animateColorAsState(colors.outline, label = "QSTileOutlineColor")
+    val glassBubbleAlpha by
+        animateToggleFloat(if (onGlass && active) 1f else 0f, colorOS, "QSTileGlassBubble")
+    val pop = remember { ComposeAnimatable(1f) }
+    var popActive by remember { mutableStateOf(active) }
+    LaunchedEffect(active) {
+        if (!colorOS || popActive == active) return@LaunchedEffect
+        popActive = active
+        pop.snapTo(ColorOSPopFrom)
+        pop.animateTo(1f, spring(dampingRatio = ColorOSPopDamping, stiffness = ColorOSPopStiffness))
+    }
 
     val classicIconSize = rememberClassicTileIconSize()
-    val boxHeight = if (labelHide) classicIconSize else classicIconSize - 8.dp
-    val iconSize = boxHeight * 0.5f
+    val boxHeight =
+        if (colorOS) CommonTileDefaults.TileHeight
+        else if (labelHide) classicIconSize
+        else classicIconSize - 8.dp
+    val iconSize =
+        if (colorOS) CommonTileDefaults.LargeTileIconSize
+        else boxHeight * 0.5f
 
     Column(
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = if (colorOS) Arrangement.Top else Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.fillMaxWidth(),
     ) {
         Box(
             modifier = Modifier
-                .size(boxHeight)
-                .thenIf(!isNoBackground) {
+                .then(
+                    if (colorOS) Modifier.widthIn(max = boxHeight).fillMaxWidth().aspectRatio(1f)
+                    else Modifier.size(boxHeight)
+                )
+                .let { if (pressSource != null) it.cosPress(pressSource) else it }
+                .then(
+                    if (onGlass) {
+                        Modifier.clip(iconShape)
+                            .colorOSGlassBlur(
+                                iconShape,
+                                if (active) colorOSGlassActiveTileMaterial()
+                                else colorOSGlassTileMaterial(),
+                            )
+                            .drawBehind {
+                                if (glassBubbleAlpha > 0f) {
+                                    drawRect(color = animatedColor, alpha = glassBubbleAlpha)
+                                }
+                            }
+                    } else {
+                        Modifier
+                    }
+                )
+                .thenIf(!isNoBackground && !onGlass) {
                     Modifier
                         .clip(iconShape)
                         .drawBehind {
@@ -181,7 +271,17 @@ fun ClassicTileContent(
                                 drawRect(color = animatedColor)
                             }
                         }
+                        .thenIf(rim != null) {
+                            Modifier.border(width = 1.dp, brush = rim!!, shape = iconShape)
+                        }
                 }
+                .then(
+                    if (rim != null && !isNoBackground) {
+                        Modifier.cosSpotLight(iconShape, CosSpotLightSmall)
+                    } else {
+                        Modifier
+                    }
+                )
                 .thenIf(overlayPath != null) {
                     Modifier.drawWithContent {
                         drawContent()
@@ -197,45 +297,92 @@ fun ClassicTileContent(
                         }
                     }
                 },
+            contentAlignment = Alignment.Center,
         ) {
-            SmallTileContent(
-                iconProvider = iconProvider,
-                color = if (!isNoBackground) colors.icon else animatedOutlineColor,
-                size = { iconSize },
-                modifier = Modifier.align(Alignment.Center),
-            )
+            val animated =
+                !isNoBackground &&
+                    cosTileLottie(
+                        spec = lottieSpec,
+                        active = active,
+                        offColor = MaterialTheme.colorScheme.onSurface,
+                        onColor = colors.icon,
+                        size = iconSize,
+                    )
+            if (!animated) {
+                SmallTileContent(
+                    iconProvider = iconProvider,
+                    color = if (!isNoBackground) colors.icon else animatedOutlineColor,
+                    size = { iconSize },
+                    modifier =
+                        Modifier.align(Alignment.Center).thenIf(colorOS) {
+                            Modifier.graphicsLayer {
+                                scaleX = pop.value
+                                scaleY = pop.value
+                            }
+                        },
+                )
+            }
         }
 
         if (!labelHide) {
             val animatedLabelColor by animateColorAsState(colors.classicLabel, label = "QSTileLabelColor")
             val animatedSecondaryLabelColor by
                 animateColorAsState(colors.classicSecondaryLabel, label = "QSTileSecondaryLabelColor")
-            TileLabel(
-                text = label,
-                color = { animatedLabelColor },
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = (classicIconSize * 0.15625f).value.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    hyphens = Hyphens.Auto,
-                ),
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .fillMaxWidth(),
-            )
-            if (!TextUtils.isEmpty(secondaryLabel)) {
+            val colorOSLabels = LocalColorOSQsStyle.current
+            val labels: @Composable () -> Unit = {
                 TileLabel(
-                    text = secondaryLabel ?: "",
-                    color = { animatedSecondaryLabelColor },
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = (classicIconSize * 0.13f).value.sp,
-                        fontWeight = FontWeight.Normal,
+                    text = label,
+                    maxLines = if (colorOSLabels) 2 else 1,
+                    color = { animatedLabelColor },
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize =
+                            if (colorOSLabels) MaterialTheme.typography.labelMedium.fontSize
+                            else (classicIconSize * 0.15625f).value.sp,
+                        fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         hyphens = Hyphens.Auto,
+                        lineHeight =
+                            if (colorOSLabels) CommonTileDefaults.ColorOSLabelLineHeight
+                            else MaterialTheme.typography.labelMedium.lineHeight,
                     ),
                     modifier = Modifier
+                        .thenIf(colorOSLabels) {
+                            Modifier.wrapContentHeight(Alignment.Top, unbounded = true)
+                        }
+                        .padding(top = 4.dp)
                         .fillMaxWidth(),
                 )
+                if (!colorOSLabels && !TextUtils.isEmpty(secondaryLabel)) {
+                    TileLabel(
+                        text = secondaryLabel ?: "",
+                        color = { animatedSecondaryLabelColor },
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = (classicIconSize * 0.13f).value.sp,
+                            fontWeight = FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                            hyphens = Hyphens.Auto,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                    )
+                }
+            }
+            if (chevron) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f, fill = false).width(IntrinsicSize.Max)) { labels() }
+                    Image(
+                        painter = painterResource(R.drawable.ic_coloros_tile_chevron),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(animatedSecondaryLabelColor),
+                        modifier = Modifier.padding(start = 1.dp).size(10.dp),
+                    )
+                }
+            } else {
+                labels()
             }
         }
     }
@@ -256,11 +403,19 @@ fun LargeTileContent(
     textScale: () -> Float = { 1f },
     toggleClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    lottieSpec: String? = null,
+    active: Boolean = false,
 ) {
     val isDualTarget = toggleClick != null
+    val colorOSStyle = LocalColorOSQsStyle.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = tileHorizontalArrangement(),
+        horizontalArrangement =
+            if (colorOSStyle) {
+                Arrangement.spacedBy(space = CommonTileDefaults.ColorOSPillArrangementPadding)
+            } else {
+                tileHorizontalArrangement()
+            },
         modifier = modifier,
     ) {
         // Icon
@@ -268,18 +423,41 @@ fun LargeTileContent(
         val animatedBackgroundColor by
             animateColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
         val focusBorderColor = MaterialTheme.colorScheme.secondary
+        val onGlass = colorOSStyle && LocalColorOSGlassBlur.current != null
+        val glassMaterial = colorOSGlassActiveTileMaterial()
+        val glassBubbleAlpha by
+            animateFloatAsState(if (onGlass && active) 1f else 0f, label = "QSTileGlassBubble")
+        val glassBlurModifier =
+            if (onGlass && active) Modifier.colorOSGlassBlur(iconShape, glassMaterial)
+            else Modifier
         Box(
             modifier =
                 Modifier.size(CommonTileDefaults.ToggleTargetSize).thenIf(isDualTarget) {
                     Modifier.borderOnFocus(color = focusBorderColor, iconShape.topEnd)
                         .clip(iconShape)
+                        .then(glassBlurModifier)
                         .drawBehind {
-                            val brush: Brush? = colors.iconBackgroundGradient
-                            if (brush != null) {
-                                drawRect(brush = brush)
+                            if (onGlass) {
+                                if (!active) {
+                                    drawRect(animatedBackgroundColor)
+                                }
+                                if (glassBubbleAlpha > 0f) {
+                                    drawRect(
+                                        color = animatedBackgroundColor,
+                                        alpha = glassBubbleAlpha,
+                                    )
+                                }
                             } else {
-                                drawRect(animatedBackgroundColor)
+                                val brush: Brush? = colors.iconBackgroundGradient
+                                if (brush != null) {
+                                    drawRect(brush = brush)
+                                } else {
+                                    drawRect(animatedBackgroundColor)
+                                }
                             }
+                        }
+                        .thenIf(colorOSStyle && !onGlass) {
+                            Modifier.border(width = 1.dp, brush = ColorOSTileRim, shape = iconShape)
                         }
                         // apply the squish effect after the bg is drawn
                         .verticalSquish(squishiness)
@@ -301,14 +479,25 @@ fun LargeTileContent(
                                 }
                                 .sysuiResTag(TEST_TAG_TOGGLE)
                         }
-                }
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            SmallTileContent(
-                iconProvider = iconProvider,
-                color = colors.icon,
-                size = { CommonTileDefaults.LargeTileIconSize },
-                modifier = Modifier.align(Alignment.Center),
-            )
+            val animated =
+                cosTileLottie(
+                    spec = lottieSpec,
+                    active = active,
+                    offColor = MaterialTheme.colorScheme.onSurface,
+                    onColor = colors.icon,
+                    size = CommonTileDefaults.LargeTileIconSize,
+                )
+            if (!animated) {
+                SmallTileContent(
+                    iconProvider = iconProvider,
+                    color = colors.icon,
+                    size = { CommonTileDefaults.LargeTileIconSize },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
         }
 
         // Labels
@@ -466,6 +655,7 @@ private fun TileLabel(
     style: TextStyle,
     modifier: Modifier = Modifier,
     isVisible: () -> Boolean = { true },
+    maxLines: Int = 1,
 ) {
     var textSize by remember { mutableIntStateOf(0) }
 
@@ -476,7 +666,7 @@ private fun TileLabel(
         text = text,
         color = color,
         style = style,
-        maxLines = 1,
+        maxLines = maxLines,
         onTextLayout = { textSize = it.size.width },
         modifier =
             modifier
@@ -624,15 +814,30 @@ object CommonTileDefaults {
         @ReadOnlyComposable
         get() = dimensionResource(id = R.dimen.common_tile_default_start_padding)
 
+    val ColorOSTileHeight = 66.dp
+    val ColorOSToggleTargetSize = 44.dp
+    val ClassicLabelHeight = 32.dp
+    val ColorOSLabelLineHeight = 13.sp
+    val ColorOSPillStartPadding = 10.5.dp
+    val ColorOSPillArrangementPadding = 8.dp
+    val ColorOSPillEndPadding = 14.dp
+
     val TileHeight: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_tile_height)
+        get() =
+            if (LocalColorOSQsStyle.current) LocalColorOSTileSize.current
+            else dimensionResource(id = R.dimen.common_tile_default_tile_height)
 
     val ToggleTargetSize: Dp
         @Composable
         @ReadOnlyComposable
-        get() = dimensionResource(id = R.dimen.common_tile_default_toggle_target_size)
+        get() =
+            if (LocalColorOSQsStyle.current) {
+                LocalColorOSTileSize.current * (ColorOSToggleTargetSize / ColorOSTileHeight)
+            } else {
+                dimensionResource(id = R.dimen.common_tile_default_toggle_target_size)
+            }
 
     val SideIconWidth = 32.dp
     val SideIconHeight = 20.dp
@@ -698,3 +903,33 @@ private fun NonClippedImage(
         layout(constraints.minWidth, constraints.minHeight) {}
     }
 }
+
+private const val ColorOSToggleMillis = 200
+private const val ColorOSPopFrom = 0.8f
+private const val ColorOSPopDamping = 0.55f
+private const val ColorOSPopStiffness = 500f
+private val ColorOSToggleEase = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
+
+@Composable
+private fun animateToggleColor(target: Color, eased: Boolean, label: String): State<Color> =
+    if (eased) {
+        animateColorAsState(
+            target,
+            animationSpec = tween(ColorOSToggleMillis, easing = ColorOSToggleEase),
+            label = label,
+        )
+    } else {
+        animateColorAsState(target, label = label)
+    }
+
+@Composable
+private fun animateToggleFloat(target: Float, eased: Boolean, label: String): State<Float> =
+    if (eased) {
+        animateFloatAsState(
+            target,
+            animationSpec = tween(ColorOSToggleMillis, easing = ColorOSToggleEase),
+            label = label,
+        )
+    } else {
+        animateFloatAsState(target, label = label)
+    }

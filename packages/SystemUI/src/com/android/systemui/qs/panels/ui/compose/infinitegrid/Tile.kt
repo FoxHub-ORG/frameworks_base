@@ -29,12 +29,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
+import android.service.quicksettings.Tile.STATE_UNAVAILABLE
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -54,9 +56,11 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,12 +70,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -101,12 +107,16 @@ import com.android.systemui.animation.Expandable
 import com.android.systemui.animation.TransitionAnimator.Companion.dynamicTargetResolutionEnabled
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.compose.modifiers.sysuiResTag
+import com.android.systemui.cos.CosSpotLightMedium
+import com.android.systemui.cos.cosPress
+import com.android.systemui.cos.cosSpotLight
 import com.android.systemui.gradient.diagonal
 import com.android.systemui.gradient.rememberGradientColors
 import com.android.systemui.gradient.rememberGradientEnabled
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
+import com.android.systemui.qs.panels.shared.model.QsPanelStyle
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.INFINITY_QS_STYLE_HYPEROS
 import com.android.systemui.qs.panels.ui.compose.INFINITY_QS_STYLE_OXYGENOS
@@ -137,6 +147,27 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import platform.test.motion.compose.values.MotionTestValueKey
 import platform.test.motion.compose.values.motionTestValues
+
+internal val LocalColorOSQsStyle = compositionLocalOf { false }
+internal val LocalQsPanelStyle = compositionLocalOf<QsPanelStyle?> { null }
+
+private val ColorOSBlue = Color(0xFF0068FF)
+private val ColorOSGreen = Color(0xFF16A34A)
+private val ColorOSRed = Color(0xFFF2453D)
+private val ColorOSInk = Color(0xFF1C1C1E)
+private val COLOROS_DATA_TILES = setOf("cell", "mobile_data", "mobiledata")
+private const val ColorOSUnavailableAlpha = 0.6f
+private const val ColorOSUnavailableContentAlpha = 0.55f
+private val COLOROS_INK_TILES = setOf("dnd", "dark", "night")
+private val COLOROS_DROPDOWN_TILES =
+    COLOROS_DATA_TILES + setOf("dnd", "screenrecord", "hotspot", "screenshot")
+
+private fun colorOSRoundTileLabel(spec: String, uiState: TileUiState): String =
+    if (spec in COLOROS_DATA_TILES && uiState.secondaryLabel.isNotBlank()) {
+        uiState.secondaryLabel
+    } else {
+        uiState.label
+    }
 
 private val TileViewModel.traceName
     get() = spec.toString().takeLast(Trace.MAX_SECTION_NAME_LEN)
@@ -197,7 +228,10 @@ fun ContentScope.Tile(
             }
 
         val tileGradient = rememberQSTileGradient()
-        val colors = TileDefaults.getColorForState(uiState, iconOnly, tileGradient)
+        val colorOSStyle = LocalColorOSQsStyle.current
+        val colors =
+            if (colorOSStyle) TileDefaults.colorOSColorsForState(uiState, iconOnly, tile.spec.spec)
+            else TileDefaults.getColorForState(uiState, iconOnly, tileGradient)
         val hapticsViewModel: TileHapticsViewModel? =
             if (rememberTileHaptic()) {
                 rememberViewModel(traceName = "TileHapticsViewModel") {
@@ -207,12 +241,18 @@ fun ContentScope.Tile(
                 null
             }
 
-        val classicStyle = rememberQSPanelStyle()
+        val userClassicStyle = rememberQSPanelStyle()
+        val classicStyle = if (colorOSStyle) iconOnly else userClassicStyle
         val classicIconSize = rememberClassicTileIconSize()
-        val iconShapeKey = rememberQSTileIconShapeKey()
+        val userIconShapeKey = rememberQSTileIconShapeKey()
+        val iconShapeKey =
+            if (colorOSStyle) QSTileIconShapes.DEFAULT_KEY else userIconShapeKey
         val labelHide = classicStyle && rememberQSTileLabelHide()
         val tileHeight by animateDpAsState(
             targetValue = when {
+                colorOSStyle && iconOnly -> CommonTileDefaults.TileHeight +
+                    if (labelHide) 0.dp else CommonTileDefaults.ClassicLabelHeight
+                colorOSStyle -> CommonTileDefaults.TileHeight
                 classicStyle && !labelHide -> classicIconSize + 16.dp
                 classicStyle -> classicIconSize
                 else -> CommonTileDefaults.TileHeight
@@ -220,7 +260,8 @@ fun ContentScope.Tile(
             label = "tileHeight",
         )
 
-        val shapeMode = rememberTileShapeMode()
+        val userShapeMode = rememberTileShapeMode()
+        val shapeMode = if (colorOSStyle) 0 else userShapeMode
         val animationStyle = rememberQSTileAnimationStyle()
         val wantCircle = shapeMode == 4 && iconOnly
         val tileShape =
@@ -266,8 +307,21 @@ fun ContentScope.Tile(
             }
         }
         
+        val glassBlur = LocalColorOSGlassBlur.current
+        val glassPill = colorOSStyle && !classicStyle && glassBlur != null
+        val colorOSDimmed = colorOSStyle && iconOnly && uiState.visualState == STATE_UNAVAILABLE
+        val tileGlassBlur =
+            remember(glassBlur, colorOSDimmed) {
+                if (glassBlur != null && colorOSDimmed) {
+                    ColorOSGlassBlur { glassBlur.alpha() * ColorOSUnavailableAlpha }
+                } else {
+                    glassBlur
+                }
+            }
         val outerShape = if (wantCircle && !classicStyle) RoundedCornerShape(0.dp) else tileShape
-        val outerColor: () -> Color = if (wantCircle || classicStyle) { { Color.Transparent } } else { { animatedColor } }
+        val outerColor: () -> Color =
+            if (wantCircle || classicStyle || glassPill) { { Color.Transparent } }
+            else { { animatedColor } }
         val focusBorderColor = MaterialTheme.colorScheme.secondary
 
         val expandable =
@@ -287,7 +341,34 @@ fun ContentScope.Tile(
                 classicStyle = classicStyle,
                 modifier =
                     modifier
+                        .then(
+                            if (colorOSStyle && !classicStyle) {
+                                Modifier.cosPress(interactionSource)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .then(surfaceRevealModifier)
+                        .then(
+                            if (glassPill) {
+                                Modifier.colorOSGlassBlur(tileShape, colorOSGlassTileMaterial())
+                            } else if (colorOSStyle && !classicStyle) {
+                                Modifier.border(
+                                    width = 1.dp,
+                                    brush = colorOSTileRim(),
+                                    shape = tileShape,
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(
+                            if (colorOSStyle && !classicStyle) {
+                                Modifier.cosSpotLight(tileShape, CosSpotLightMedium)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .thenIf(!wantCircle) {
                             modifier.borderOnFocus(
                                 color = focusBorderColor,
@@ -366,18 +447,18 @@ fun ContentScope.Tile(
                                 requestToggleTextFeedback(tile.spec)
                             }
                     }
-                if (wantCircle || classicStyle) {
+                if (wantCircle || classicStyle || (colorOSStyle && iconOnly)) {
                     val interaction = remember { MutableInteractionSource() }
 
                     Box(Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
-                                .thenIf(classicStyle) { 
+                                .thenIf(classicStyle || colorOSStyle) { 
                                     Modifier
                                         .fillMaxSize() 
                                         .align(Alignment.TopCenter)
                                 }
-                                .thenIf(!classicStyle) {
+                                .thenIf(!classicStyle && !colorOSStyle) {
                                     Modifier
                                         .size(tileHeight)
                                         .align(Alignment.Center)
@@ -410,24 +491,50 @@ fun ContentScope.Tile(
                                         },
                                 )
                             } else {
-                                ClassicTileContent(
-                                    label = uiState.label,
-                                    secondaryLabel = uiState.secondaryLabel,
-                                    iconProvider = iconProvider,
-                                    iconShapeKey = iconShapeKey,
-                                    colors = colors,
-                                    labelHide = labelHide,
-                                    modifier =
-                                        Modifier.align(Alignment.TopCenter).bounceScale {
-                                            currentBounceableInfo.bounceable.iconBounceScale
-                                        },
-                                )
+                                CompositionLocalProvider(
+                                    LocalColorOSGlassBlur provides tileGlassBlur
+                                ) {
+                                    ClassicTileContent(
+                                        label =
+                                            if (colorOSStyle) {
+                                                colorOSRoundTileLabel(tile.spec.spec, uiState)
+                                            } else {
+                                                uiState.label
+                                            },
+                                        secondaryLabel = uiState.secondaryLabel,
+                                        iconProvider = iconProvider,
+                                        iconShapeKey = iconShapeKey,
+                                        colors = colors,
+                                        labelHide = labelHide,
+                                        rim = if (colorOSStyle) colorOSTileRim() else null,
+                                        glass = colorOSStyle && glassBlur != null,
+                                        chevron =
+                                            colorOSStyle &&
+                                                tile.spec.spec in COLOROS_DROPDOWN_TILES,
+                                        pressSource = interactionSource.takeIf { colorOSStyle },
+                                        lottieSpec = tile.spec.spec.takeIf { colorOSStyle },
+                                        active = uiState.visualState == STATE_ACTIVE,
+                                        modifier =
+                                            Modifier.align(Alignment.TopCenter)
+                                                .bounceScale {
+                                                    currentBounceableInfo.bounceable
+                                                        .iconBounceScale
+                                                }
+                                                .then(
+                                                    if (colorOSDimmed) {
+                                                        Modifier.alpha(ColorOSUnavailableAlpha)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                ),
+                                    )
+                                }
                             }
                         }
                     }
                 } else {
                     TileContainer(
-                        interactionSource = interactionSource.takeIf { bounceContainer },
+                        interactionSource = interactionSource.takeIf { bounceContainer || colorOSStyle },
                         onClick = click,
                         onLongClick = longClick,
                         accessibilityUiState = uiState.accessibilityUiState,
@@ -465,6 +572,8 @@ fun ContentScope.Tile(
                                 iconShape = iconShape,
                                 toggleClick = secondaryClick,
                                 onLongClick = longClick,
+                                lottieSpec = tile.spec.spec.takeIf { colorOSStyle },
+                                active = uiState.visualState == STATE_ACTIVE,
                                 accessibilityUiState = uiState.accessibilityUiState,
                                 squishiness = squishiness,
                                 isVisible = isVisible,
@@ -769,28 +878,31 @@ private fun rememberForceWhiteIconOnActiveTile(): Boolean {
 }
 
 @Composable
-fun rememberQSPanelStyle(): Boolean {
+fun rememberQsPanelStyle(): QsPanelStyle {
+    LocalQsPanelStyle.current?.let { return it }
     val context = LocalContext.current
     val contentResolver = context.contentResolver
 
-    fun readPanelStyleEnabled(): Boolean {
+    fun readPanelStyle(): QsPanelStyle {
         return try {
-            Settings.System.getIntForUser(
-                contentResolver, Settings.System.QS_PANEL_STYLE, 0,
-                UserHandle.USER_CURRENT
-            ) != 0
+            QsPanelStyle.of(
+                Settings.System.getIntForUser(
+                    contentResolver, Settings.System.QS_PANEL_STYLE, QsPanelStyle.COLOROS.value,
+                    UserHandle.USER_CURRENT
+                )
+            )
         } catch (_: Throwable) {
-            false
+            QsPanelStyle.COLOROS
         }
     }
 
-    var classicStyleEnabled by remember { mutableStateOf(readPanelStyleEnabled()) }
+    var panelStyle by remember { mutableStateOf(readPanelStyle()) }
 
     DisposableEffect(contentResolver) {
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
                 context.mainExecutor.execute {
-                    classicStyleEnabled = readPanelStyleEnabled()
+                    panelStyle = readPanelStyle()
                 }
             }
         }
@@ -805,8 +917,11 @@ fun rememberQSPanelStyle(): Boolean {
         }
     }
 
-    return classicStyleEnabled
+    return panelStyle
 }
+
+@Composable
+fun rememberQSPanelStyle(): Boolean = rememberQsPanelStyle() == QsPanelStyle.CLASSIC
 
 @Composable
 fun rememberQSTileLabelHide(): Boolean {
@@ -1047,6 +1162,67 @@ private object TileDefaults {
             }
 
             else -> unavailableTileColors()
+        }
+    }
+
+    @Composable
+    @ReadOnlyComposable
+    fun colorOSColorsForState(uiState: TileUiState, iconOnly: Boolean, spec: String): TileColors {
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val darkPanel = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val accent =
+            when {
+                spec in COLOROS_DATA_TILES -> ColorOSGreen
+                spec == "rotation" -> ColorOSRed
+                darkPanel && spec in COLOROS_INK_TILES -> ColorOSInk
+                else -> ColorOSBlue
+            }
+        val glass =
+            if (darkPanel) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f)
+        val bubbleOff =
+            if (darkPanel) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.06f)
+        val bubbleOn = if (darkPanel) ColorOSActiveFill else accent
+        val iconOn = if (darkPanel) accent else Color.White
+        val primary = if (darkPanel) onSurface.copy(alpha = 0.90f) else onSurface
+        val secondary = onSurface.copy(alpha = if (darkPanel) 0.60f else 0.70f)
+        val inactive =
+            TileColors(
+                background = glass,
+                iconBackground = bubbleOff,
+                label = primary,
+                secondaryLabel = secondary,
+                icon = onSurface,
+                outline = onSurface,
+                classicLabel = primary,
+                classicSecondaryLabel = secondary,
+            )
+        return when (uiState.visualState) {
+            STATE_ACTIVE ->
+                TileColors(
+                    background = if (iconOnly) bubbleOn else glass,
+                    iconBackground = bubbleOn,
+                    label = primary,
+                    secondaryLabel = secondary,
+                    icon = iconOn,
+                    outline = iconOn,
+                    classicLabel = primary,
+                    classicSecondaryLabel = secondary,
+                )
+            STATE_INACTIVE -> inactive
+            else ->
+                if (iconOnly) {
+                    inactive
+                } else {
+                    val dimmed = onSurface.copy(alpha = ColorOSUnavailableContentAlpha)
+                    inactive.copy(
+                        label = dimmed,
+                        secondaryLabel = dimmed,
+                        icon = dimmed,
+                        outline = dimmed,
+                        classicLabel = dimmed,
+                        classicSecondaryLabel = dimmed,
+                    )
+                }
         }
     }
 

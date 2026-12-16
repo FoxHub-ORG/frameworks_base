@@ -85,9 +85,9 @@ constructor(
     private fun readQSPanelStyleEnabled(): Boolean {
         return try {
             Settings.System.getIntForUser(
-                context.contentResolver, Settings.System.QS_PANEL_STYLE, 0,
+                context.contentResolver, Settings.System.QS_PANEL_STYLE, 2,
                 UserHandle.USER_CURRENT
-            ) != 0
+            ) == 1
         } catch (_: Throwable) {
             false
         }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
@@ -38,6 +41,7 @@ import com.android.systemui.grid.ui.compose.VerticalSpannedGrid
 import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.ui.compose.BounceableInfo
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.PaginatableGridLayout
 import com.android.systemui.qs.panels.ui.compose.TileListener
@@ -55,6 +59,20 @@ import com.android.systemui.res.R
 import com.android.systemui.shade.shared.flag.DualShadeFlag
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+
+/** Gap between tiles and rows in the ColorOS Quick Settings style. */
+val ColorOSGap = 17.dp
+val ColorOSIconRowGap = 4.dp
+
+internal fun colorOSIconRowGap(labelsHidden: Boolean): Dp =
+    if (labelsHidden) ColorOSGap else ColorOSIconRowGap
+
+const val ColorOSGridRows = 3
+const val ColorOSGridColumns = 4
+const val ColorOSMinGridRows = 2
+internal val LocalColorOSGridRows = compositionLocalOf { ColorOSGridRows }
+val ColorOSGridFooterHeight = 48.dp
+val ColorOSGridHeadroom = 4.dp
 
 @SysUISingleton
 class InfiniteGridLayout
@@ -85,21 +103,33 @@ constructor(
                 textFeedbackContentViewModelFactory.create(context)
             }
 
-        val columns = viewModel.columnsWithMediaViewModel.columns
+        val colorOSStyle = LocalColorOSQsStyle.current
+        val columns =
+            if (colorOSStyle) ColorOSGridColumns
+            else viewModel.columnsWithMediaViewModel.columns
         val largeTilesSpan = viewModel.columnsWithMediaViewModel.largeSpan
         val largeTiles by viewModel.iconTilesViewModel.largeTilesState
         // Tiles or largeTiles may be updated while this is composed, so listen to any changes
         val sizedTiles =
-            remember(tiles, largeTiles, largeTilesSpan) {
+            remember(tiles, largeTiles, largeTilesSpan, colorOSStyle) {
                 tiles.map {
-                    SizedTileImpl(it, if (largeTiles.contains(it.spec)) largeTilesSpan else 1)
+                    SizedTileImpl(
+                        it,
+                        if (!colorOSStyle && largeTiles.contains(it.spec)) largeTilesSpan else 1,
+                    )
                 }
             }
         val squishiness by viewModel.squishinessViewModel.squishiness.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
 
         val classicStyle = rememberQSPanelStyle()
-        val classicRowSpacing = if (classicStyle) rememberClassicTileRowSpacing() else dimensionResource(R.dimen.qs_tile_margin_vertical)
+        val labelHide = rememberQSTileLabelHide()
+        val rowSpacing =
+            when {
+                colorOSStyle -> colorOSIconRowGap(labelHide)
+                classicStyle -> rememberClassicTileRowSpacing()
+                else -> dimensionResource(R.dimen.qs_tile_margin_vertical)
+            }
 
         val bounceables =
             remember(sizedTiles) { List(sizedTiles.size) { BounceableTileViewModel() } }
@@ -110,8 +140,8 @@ constructor(
         ) {
             VerticalSpannedGrid(
                 columns = columns,
-                columnSpacing = dimensionResource(R.dimen.qs_tile_margin_horizontal),
-                rowSpacing = classicRowSpacing,
+                columnSpacing = if (colorOSStyle) ColorOSGap else dimensionResource(R.dimen.qs_tile_margin_horizontal),
+                rowSpacing = rowSpacing,
                 spans = spans,
                 keys = { sizedTiles[it].tile.spec },
                 modifier = modifier,
@@ -121,7 +151,7 @@ constructor(
                 Element(it.tile.spec.toElementKey(), Modifier) {
                     Tile(
                         tile = it.tile,
-                        iconOnly = classicStyle || iconTilesViewModel.isIconTile(it.tile.spec),
+                        iconOnly = colorOSStyle || classicStyle || iconTilesViewModel.isIconTile(it.tile.spec),
                         squishiness = { squishiness },
                         tileHapticsViewModelFactory = tileHapticsViewModelFactory,
                         coroutineScope = scope,
@@ -144,6 +174,44 @@ constructor(
         }
 
         TileListener(tiles, listening)
+    }
+
+    /**
+     * ColorOS style: draws a single wide tile outside the grid.
+     */
+    @Composable
+    fun ContentScope.ColorOSWideTile(
+        tile: TileViewModel,
+        listening: () -> Boolean,
+        modifier: Modifier = Modifier,
+    ) {
+        val context = LocalContext.current
+        val textFeedbackViewModel =
+            rememberViewModel(traceName = "InfiniteGridLayout.ColorOSWideTile", key = context) {
+                textFeedbackContentViewModelFactory.create(context)
+            }
+        val scope = rememberCoroutineScope()
+        val bounceable = remember(tile) { BounceableTileViewModel() }
+        Element(tile.spec.toElementKey(), modifier) {
+            Tile(
+                tile = tile,
+                iconOnly = false,
+                squishiness = { 1f },
+                tileHapticsViewModelFactory = tileHapticsViewModelFactory,
+                coroutineScope = scope,
+                bounceableInfo =
+                    BounceableInfo(
+                        bounceable = bounceable,
+                        previousTile = null,
+                        nextTile = null,
+                        bounceEnd = false,
+                    ),
+                detailsViewModel = detailsViewModel,
+                isVisible = listening,
+                requestToggleTextFeedback = textFeedbackViewModel::requestShowFeedback,
+                enableRevealEffect = false,
+            )
+        }
     }
 
     @Composable
