@@ -55,6 +55,19 @@ class SplitShadeStateControllerImpl @Inject constructor(
             return false
         }
 
+        val dualShadeDefault =
+            if (resources.getBoolean(R.bool.config_use_dual_shade_by_default)) 1 else 0
+        val dualShadeEnabled = Settings.System.getIntForUser(
+            context.contentResolver,
+            Settings.System.QS_DUAL_SHADE,
+            dualShadeDefault,
+            android.os.UserHandle.USER_CURRENT
+        ) != 0
+
+        if (dualShadeEnabled) {
+            return false
+        }
+
         return (resources.getBoolean(R.bool.config_use_split_notification_shade) ||
             (featureFlags.isEnabled(Flags.LOCKSCREEN_ENABLE_LANDSCAPE) &&
                 resources.getBoolean(R.bool.force_config_use_split_notification_shade)))
