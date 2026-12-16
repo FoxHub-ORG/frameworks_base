@@ -1339,7 +1339,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                     .getNotificationSquishinessFraction();
         }
         final float qsExpansionFraction = computeExpansionFraction();
-        final float adjustedExpansionFraction = (mSplitShadeEnabled || (isQsSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE))
+        final float adjustedExpansionFraction = (mSplitShadeEnabled || mDualShade.isActive()
+                || (isQsSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE))
                 ? 1f : computeExpansionFraction();
         mQs.setQsExpansion(
                 adjustedExpansionFraction,

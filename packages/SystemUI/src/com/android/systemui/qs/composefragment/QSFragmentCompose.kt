@@ -1674,7 +1674,9 @@ private class FrameLayoutTouchPassthrough(
                 val collapsing = yDiff < -touchSlop && !canScrollQs.forward()
                 val vertical = Math.abs(xDiff) < Math.abs(yDiff)
                 if (collapsing && vertical) {
-                    return true
+                    preventingIntercept = false
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    return false
                 }
             }
         }
