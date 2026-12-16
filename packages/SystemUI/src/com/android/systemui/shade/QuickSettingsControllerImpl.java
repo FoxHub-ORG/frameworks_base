@@ -629,7 +629,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     }
 
     private int getDualShadeHeaderExtra() {
-        return isSlimDualShadeHeader() ? 0 : mColorOsHeaderExtra;
+        return (isSlimDualShadeHeader() || mUseLargeScreenShadeHeader)
+                ? 0 : mColorOsHeaderExtra;
     }
 
     private float getDualShadeHeaderFraction() {
