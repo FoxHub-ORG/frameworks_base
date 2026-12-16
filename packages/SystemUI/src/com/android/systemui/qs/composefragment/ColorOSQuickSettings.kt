@@ -35,12 +35,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1179,46 +1179,43 @@ private fun ColorOSHeaderButton(
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val onLightImage by QsHeaderImageTint.lightFlow(region).collectAsState()
-    Box(
-        modifier = Modifier.requiredSize(ColorOSHeaderButtonSize),
-        contentAlignment = Alignment.Center,
-    ) {
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Expandable(
-        color = Color.Unspecified,
-        shape = CircleShape,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        interactionSource = pressSource,
-        useModifierBasedImplementation = true,
-        defaultMinSize = false,
-        modifier =
-            Modifier.size(ColorOSHeaderButtonSize)
-                .onGloballyPositioned {
-                    // Where the header image is sampled to tell if the glyph has to be dark.
-                    val b = it.boundsInWindow()
-                    QsHeaderImageTint.setBounds(
-                        region,
-                        b.left.roundToInt(),
-                        b.top.roundToInt(),
-                        b.right.roundToInt(),
-                        b.bottom.roundToInt(),
-                    )
-                }
-                .cosPress(pressSource)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = description
-                }
-                .glassSurface(glass, CircleShape),
-    ) {
-        Box(Modifier.size(ColorOSHeaderButtonSize), contentAlignment = Alignment.Center) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = if (onLightImage) ColorOSHeaderIconOnLightImage else glass.iconOff,
-                modifier = Modifier.size(iconSize),
-            )
+            color = Color.Unspecified,
+            shape = CircleShape,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            interactionSource = pressSource,
+            useModifierBasedImplementation = true,
+            defaultMinSize = false,
+            modifier =
+                Modifier.size(ColorOSHeaderButtonSize)
+                    .onGloballyPositioned {
+                        // Where the header image is sampled to tell if the glyph has to be dark.
+                        val b = it.boundsInWindow()
+                        QsHeaderImageTint.setBounds(
+                            region,
+                            b.left.roundToInt(),
+                            b.top.roundToInt(),
+                            b.right.roundToInt(),
+                            b.bottom.roundToInt(),
+                        )
+                    }
+                    .cosPress(pressSource)
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = description
+                    }
+                    .glassSurface(glass, CircleShape),
+        ) {
+            Box(Modifier.size(ColorOSHeaderButtonSize), contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    tint = if (onLightImage) ColorOSHeaderIconOnLightImage else glass.iconOff,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
-    }
     }
 }
