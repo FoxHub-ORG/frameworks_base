@@ -17,10 +17,26 @@
 package com.android.systemui.shade.ui
 
 import android.content.Context
+import android.content.res.Configuration
+import android.os.UserHandle
+import android.provider.Settings
 import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
 
 object ShadeColors {
+    private const val QS_PANEL_STYLE_COLOROS = 2
+
+    private fun isColorOSBlurStyle(context: Context): Boolean =
+        Settings.System.getIntForUser(
+            context.contentResolver,
+            Settings.System.QS_PANEL_STYLE,
+            QS_PANEL_STYLE_COLOROS,
+            UserHandle.USER_CURRENT,
+        ) == QS_PANEL_STYLE_COLOROS
+
+    private fun isNightMode(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
     /**
      * Calculate notification shade panel color.
      *
@@ -32,6 +48,9 @@ object ShadeColors {
     @JvmStatic
     fun shadePanel(context: Context, blurSupported: Boolean, withScrim: Boolean): Int {
         return if (blurSupported) {
+            if (isColorOSBlurStyle(context)) {
+                return if (isNightMode(context)) 0x5C000000 else 0x59FFFFFF
+            }
             if (withScrim) {
                 ColorUtils.compositeColors(
                     shadePanelStandard(context),
@@ -48,6 +67,9 @@ object ShadeColors {
     @JvmStatic
     fun notificationScrim(context: Context, blurSupported: Boolean): Int {
         return if (blurSupported) {
+            if (isColorOSBlurStyle(context)) {
+                return if (isNightMode(context)) 0x1F000000 else 0x1FFFFFFF
+            }
             notificationScrimStandard(context)
         } else {
             notificationScrimFallback(context)
