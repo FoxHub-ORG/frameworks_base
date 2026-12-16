@@ -1076,7 +1076,7 @@ private fun ColorOSRingerButton(
 }
 
 /** Diameter of the two round buttons of the ColorOS header. */
-private val ColorOSHeaderButtonSize = 40.dp
+private val ColorOSHeaderButtonSize = 32.dp
 
 /** How far the two buttons sit in from the sides of the panel, ColorOS keeps them off its edge. */
 private val ColorOSHeaderButtonInset = 6.dp
@@ -1088,8 +1088,8 @@ private val ColorOSHeaderButtonRaise = 0.dp
  * The glyphs of the two header buttons are drawn at different sizes, as the ColorOS gear is larger
  * in its circle than the pencil is.
  */
-private val ColorOSHeaderEditIconSize = 21.dp
-private val ColorOSHeaderSettingsIconSize = 29.dp
+private val ColorOSHeaderEditIconSize = 16.dp
+private val ColorOSHeaderSettingsIconSize = 20.dp
 
 /** The glyph of a header button over a light part of the header image. */
 private val ColorOSHeaderIconOnLightImage = Color.Black
