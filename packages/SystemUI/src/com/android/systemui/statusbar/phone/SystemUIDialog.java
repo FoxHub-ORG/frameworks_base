@@ -23,8 +23,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.SystemProperties;
 import android.os.UserHandle;
@@ -321,6 +323,8 @@ public class SystemUIDialog extends AlertDialog {
             if (blurRadius > 0) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
                 window.setBackgroundBlurRadius(blurRadius);
+                window.setDimAmount(0.22f);
+                applyGlassDialogBackground(window);
             }
         }
 
@@ -734,6 +738,28 @@ public class SystemUIDialog extends AlertDialog {
         final TypedValue outValue = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.windowBackground, outValue, true);
         viewWithBackground.setBackground(context.getDrawable(outValue.resourceId));
+        if (mBlurInteractor != null && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
+            applyGlassDialogBackground(window);
+        }
+    }
+
+    private void applyGlassDialogBackground(@NonNull Window window) {
+        final View viewWithBackground = getViewWithBackground(this);
+        if (viewWithBackground == null) {
+            return;
+        }
+        final Context context = window.getContext();
+        final boolean isNight = (context.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        final float density = context.getResources().getDisplayMetrics().density;
+        final GradientDrawable glassBg = new GradientDrawable();
+        glassBg.setShape(GradientDrawable.RECTANGLE);
+        glassBg.setCornerRadius(28f * density);
+        glassBg.setColor(isNight ? Color.argb(115, 32, 36, 44) : Color.argb(150, 245, 247, 250));
+        glassBg.setStroke(Math.max(1, Math.round(1f * density)),
+                isNight ? Color.argb(64, 255, 255, 255) : Color.argb(110, 255, 255, 255));
+        viewWithBackground.setBackground(glassBg);
+        viewWithBackground.setClipToOutline(true);
     }
 
     /**

@@ -64,6 +64,13 @@ constructor(
         return systemuiDialogFactory.create(this, shadeDialogContextInteractor.context)
     }
 
+    override fun getWidth(dialog: SystemUIDialog): Int {
+        val dm = dialog.context.resources.displayMetrics
+        val compactPx = (340f * dm.density).toInt()
+        val maxPx = (dm.widthPixels - (32f * dm.density).toInt()).coerceAtLeast(1)
+        return minOf(compactPx, maxPx)
+    }
+
     override fun onCreate(dialog: SystemUIDialog, savedInstanceState: Bundle?) {
         SystemUIDialog.registerDismissListener(dialog, dismissListener)
         uiEventLogger.log(BluetoothTileDialogUiEvent.BLUETOOTH_TILE_DIALOG_SHOWN)

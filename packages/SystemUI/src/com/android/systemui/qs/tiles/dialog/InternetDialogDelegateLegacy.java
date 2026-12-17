@@ -299,6 +299,14 @@ public class InternetDialogDelegateLegacy implements
     }
 
     @Override
+    public int getWidth(SystemUIDialog dialog) {
+        android.util.DisplayMetrics dm = dialog.getContext().getResources().getDisplayMetrics();
+        int compactPx = Math.round(340f * dm.density);
+        int maxPx = Math.max(1, dm.widthPixels - Math.round(32f * dm.density));
+        return Math.min(compactPx, maxPx);
+    }
+
+    @Override
     public void onCreate(SystemUIDialog dialog, Bundle savedInstanceState) {
         if (DEBUG) {
             Log.d(TAG, "onCreate");
