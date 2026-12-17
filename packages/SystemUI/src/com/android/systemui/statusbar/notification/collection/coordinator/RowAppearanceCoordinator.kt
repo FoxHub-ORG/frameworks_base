@@ -120,13 +120,8 @@ constructor(
                     looksLikeSingleNotification
             )
         } else {
-            // If mAlwaysExpandNonGroupedNotification is false, then only expand the
-            // very first notification if it's not a child of grouped notifications and when
-            // mAutoExpandFirstNotification is true.
-            controller.setSystemExpanded(
-                (mAlwaysExpandNonGroupedNotification ||
-                    (mAutoExpandFirstNotification && entry == entryToExpand))
-            )
+            // Keep notifications collapsed by default (ColorOS style); user can still expand manually.
+            controller.setSystemExpanded(false)
         }
     }
 

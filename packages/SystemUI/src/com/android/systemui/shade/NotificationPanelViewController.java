@@ -378,6 +378,7 @@ public final class NotificationPanelViewController implements
     private final AlternateBouncerInteractor mAlternateBouncerInteractor;
     private final QuickSettingsControllerImpl mQsController;
     private final DualShadeController mDualShadeController;
+    private final ColorOSDualShadeNotifHeader mColorOSNotifHeader;
     private final TouchHandler mTouchHandler = new TouchHandler();
     private final BlurConfig mBlurConfig;
     private final WindowRootViewBlurInteractor mWindowRootViewBlurInteractor;
@@ -926,6 +927,22 @@ public final class NotificationPanelViewController implements
         mQsHeaderImageView = mView.requireViewById(R.id.qs_header_image_view);
         mStatusBarHeaderMachine = new StatusBarHeaderMachine(context);
         mDualShadeController = dualShadeController;
+        mColorOSNotifHeader = new ColorOSDualShadeNotifHeader(
+                context,
+                () -> {
+                    mActivityStarter.startActivity(
+                            new Intent(android.provider.Settings.ACTION_NOTIFICATION_SETTINGS),
+                            true /* dismissShade */);
+                    return kotlin.Unit.INSTANCE;
+                },
+                () -> {
+                    mNotificationStackScrollLayoutController.getView()
+                            .clearAllNotifications(false);
+                    return kotlin.Unit.INSTANCE;
+                });
+        mColorOSNotifHeader.setVisibility(View.GONE);
+        mView.addView(mColorOSNotifHeader, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         updateDualShadeAvailability();
         mDualShadeController.setCallback(new DualShadeCallback());
         dumpManager.registerDumpable(this);
@@ -951,6 +968,18 @@ public final class NotificationPanelViewController implements
         mQsController.setDualShadeSwitchArc(switching ? p : -1f,
                 mDualShadeController.isSwitchFromQs());
         mScrimController.setNotificationsTranslationX(notificationsTranslation);
+        final boolean showColorOsNotifHeader = active && mQsController.isColorOsPanel()
+                && !isFullyCollapsed() && mBarState == SHADE;
+        if (mColorOSNotifHeader != null) {
+            mColorOSNotifHeader.setVisibility(showColorOsNotifHeader ? View.VISIBLE : View.GONE);
+            if (showColorOsNotifHeader) {
+                android.view.WindowInsets insets = mView.getRootWindowInsets();
+                int topInset = insets != null ? insets.getSystemWindowInsetTop() : 0;
+                mColorOSNotifHeader.updateTopInset(topInset);
+                mColorOSNotifHeader.setTranslationX(notificationsTranslation);
+                mColorOSNotifHeader.setAlpha(1f - LunarisQsMotion.panelSwipeAlpha(p));
+            }
+        }
         mQsController.applyDualShadeProgress(active ? p : 1f,
                 active ? sign * (1f - p) * width : 0f, active && driveQs);
     }
@@ -1224,6 +1253,9 @@ public final class NotificationPanelViewController implements
                 onSplitShadeEnabledChanged();
             }
             updateDualShadeAvailability();
+            if (mColorOSNotifHeader != null) {
+                mColorOSNotifHeader.updateLayoutDimensions();
+            }
 
             mSplitShadeFullTransitionDistance =
                     mResources.getDimensionPixelSize(R.dimen.split_shade_full_transition_distance);
@@ -3876,6 +3908,9 @@ public final class NotificationPanelViewController implements
             ScrimUtils.get().setBarState(mBarState);
             mQsController.setBarState(statusBarState);
             updateDualShadeAvailability();
+            if (mColorOSNotifHeader != null) {
+                mColorOSNotifHeader.updateLayoutDimensions();
+            }
 
             boolean fromShadeToKeyguard = statusBarState == KEYGUARD
                     && (oldState == SHADE || oldState == SHADE_LOCKED);

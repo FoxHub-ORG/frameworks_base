@@ -22,14 +22,14 @@
             android:insetBottom="4dp"
             android:insetTop="4dp">
             <shape android:shape="rectangle">
-                <corners android:radius="20dp" />
+                <corners android:radius="999dp" />
                 <padding
-                    android:left="20dp"
-                    android:right="20dp" />
-                <!-- TODO(b/294830092): Update to the blur surface effect color token when
-                                        the resource workaround is resolved and
-                                        notification_shade_blur is enabled. -->
-                <solid android:color="@color/materialColorSurfaceContainerHigh" />
+                    android:left="24dp"
+                    android:right="24dp" />
+                <solid android:color="#2EFFFFFF" />
+                <stroke
+                    android:width="1dp"
+                    android:color="#4DFFFFFF" />
             </shape>
         </inset>
     </item>

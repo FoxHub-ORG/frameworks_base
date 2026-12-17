@@ -611,6 +611,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     }
 
     int getDualShadeNotificationsTop() {
+        if (mDualShade.isActive() && isColorOsPanel()) {
+            return Math.round(mQuickQsHeaderHeight
+                    + 130f * mResources.getDisplayMetrics().density);
+        }
         return (int) mQuickQsHeaderHeight + getDualShadeHeaderExtra()
                 + mDualShadeNotificationsTopMargin;
     }
@@ -623,7 +627,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         return mDualShade.isActive() && !isColorOsPanel();
     }
 
-    private boolean isColorOsPanel() {
+    boolean isColorOsPanel() {
         return Settings.System.getIntForUser(
                 mPanelView.getContext().getContentResolver(),
                 Settings.System.QS_PANEL_STYLE,
@@ -649,8 +653,10 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         final float width = mPanelView.getWidth();
         final float sign = mPanelView.isLayoutRtl() ? -1f : 1f;
         final float translation = p >= 0.5f ? sign * (1f - p) * width : -sign * p * width;
-        mShadeHeaderController.setDualShadeSideHeader(
-                LunarisQsMotion.panelSwipeAlpha(Math.abs(2f * p - 1f)), translation);
+        final float alpha = p >= 0.5f
+                ? LunarisQsMotion.panelSwipeAlpha(Math.abs(2f * p - 1f))
+                : 0f;
+        mShadeHeaderController.setDualShadeSideHeader(alpha, translation);
     }
 
     boolean isPointInQsContent(float x, float y) {
