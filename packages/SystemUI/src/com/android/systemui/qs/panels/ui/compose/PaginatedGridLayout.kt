@@ -17,17 +17,21 @@
 package com.android.systemui.qs.panels.ui.compose
 
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.integerResource
@@ -163,23 +168,23 @@ constructor(
             }
             if (colorOSStyle) {
                 if (pagerState.pageCount > 1) {
-                    androidx.compose.foundation.layout.Row(
+                    Row(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .padding(top = 8.dp),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                            .padding(top = { 8.dp.roundToPx() }),
+                        horizontalArrangement = spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         repeat(pagerState.pageCount) { page ->
                             val selected = pagerState.currentPage == page
-                            androidx.compose.foundation.layout.Box(
+                            Box(
                                 modifier = Modifier
-                                    .androidx.compose.foundation.layout.size(6.dp)
-                                    .androidx.compose.foundation.background(
-                                        color = androidx.compose.ui.graphics.Color.White.copy(
+                                    .size(6.dp)
+                                    .background(
+                                        color = Color.White.copy(
                                             alpha = if (selected) 0.95f else 0.35f
                                         ),
-                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                        shape = CircleShape,
                                     )
                             )
                         }
