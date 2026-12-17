@@ -68,7 +68,7 @@ object ShadeColors {
     fun notificationScrim(context: Context, blurSupported: Boolean): Int {
         return if (blurSupported) {
             if (isColorOSBlurStyle(context)) {
-                return if (isNightMode(context)) 0x38000000 else 0x33FFFFFF
+                return if (isNightMode(context)) 0x8C000000.toInt() else 0x73FFFFFF
             }
             notificationScrimStandard(context)
         } else {
