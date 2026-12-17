@@ -396,9 +396,12 @@ constructor(
             }
         }
         val transitionToCookie = remember { mutableMapOf<TransitionState.Transition, Int>() }
+        val colorOSStyle = LocalColorOSQsStyle.current
         val sceneState =
             rememberMutableSceneTransitionLayoutState(
-                initialScene = remember { viewModel.expansionState.toIdleSceneKey() },
+                initialScene = remember {
+                    if (colorOSStyle) QuickSettings else viewModel.expansionState.toIdleSceneKey()
+                },
                 transitions =
                     transitions {
                         from(QuickQuickSettings, QuickSettings) {
@@ -882,7 +885,7 @@ constructor(
                         BrightnessSlider(viewModel, layoutState)
                     }
                 }
-                if (viewModel.isQsEnabled) {
+                if (viewModel.isQsEnabled && !LocalColorOSQsStyle.current) {
                     Box(
                         modifier =
                             Modifier.collapseExpandSemanticAction(
