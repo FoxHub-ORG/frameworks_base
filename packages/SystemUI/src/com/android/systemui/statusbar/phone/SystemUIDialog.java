@@ -322,8 +322,11 @@ public class SystemUIDialog extends AlertDialog {
                     R.dimen.max_window_blur_radius);
             if (blurRadius > 0) {
                 window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                window.setBackgroundBlurRadius(blurRadius);
-                window.setDimAmount(0.22f);
+                WindowManager.LayoutParams attrs = window.getAttributes();
+                attrs.setBlurBehindRadius(36);
+                window.setAttributes(attrs);
+                window.setBackgroundBlurRadius(Math.min(blurRadius, 48));
+                window.setDimAmount(0.35f);
                 applyGlassDialogBackground(window);
             }
         }
@@ -755,9 +758,9 @@ public class SystemUIDialog extends AlertDialog {
         final GradientDrawable glassBg = new GradientDrawable();
         glassBg.setShape(GradientDrawable.RECTANGLE);
         glassBg.setCornerRadius(28f * density);
-        glassBg.setColor(isNight ? Color.argb(115, 32, 36, 44) : Color.argb(150, 245, 247, 250));
+        glassBg.setColor(isNight ? Color.argb(222, 28, 32, 40) : Color.argb(232, 244, 246, 250));
         glassBg.setStroke(Math.max(1, Math.round(1f * density)),
-                isNight ? Color.argb(64, 255, 255, 255) : Color.argb(110, 255, 255, 255));
+                isNight ? Color.argb(72, 255, 255, 255) : Color.argb(130, 255, 255, 255));
         viewWithBackground.setBackground(glassBg);
         viewWithBackground.setClipToOutline(true);
     }
