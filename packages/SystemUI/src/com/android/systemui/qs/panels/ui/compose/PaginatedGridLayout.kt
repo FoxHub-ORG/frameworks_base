@@ -161,7 +161,31 @@ constructor(
                     )
                 }
             }
-            if (!colorOSStyle) {
+            if (colorOSStyle) {
+                if (pagerState.pageCount > 1) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(top = 8.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(pagerState.pageCount) { page ->
+                            val selected = pagerState.currentPage == page
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .androidx.compose.foundation.layout.size(6.dp)
+                                    .androidx.compose.foundation.background(
+                                        color = androidx.compose.ui.graphics.Color.White.copy(
+                                            alpha = if (selected) 0.95f else 0.35f
+                                        ),
+                                        shape = androidx.compose.foundation.shape.CircleShape,
+                                    )
+                            )
+                        }
+                    }
+                }
+            } else {
                 FooterBar(
                     buildNumberViewModelFactory = viewModel.buildNumberViewModelFactory,
                     pagerState = pagerState,

@@ -786,8 +786,7 @@ private fun ColorOSBrightnessSlider(
     ColorOSVerticalSlider(
         fraction = fraction,
         iconRes = R.drawable.ic_coloros_brightness,
-        iconTint = ColorOSSliderIconOnFill,
-        // At full brightness only the sun icon turns orange, like the 🔆 emoji.
+        iconTint = ColorOSBrightnessFull,
         fullIconTint = ColorOSBrightnessFull,
         label = stringResource(R.string.quick_settings_brightness_dialog_title),
         glass = glass,
