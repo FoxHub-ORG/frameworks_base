@@ -1059,7 +1059,8 @@ constructor(
                                                     qsExtraPadding.roundToPx() -
                                                     QuickSettingsShade.Dimensions.VerticalPadding
                                                         .roundToPx() -
-                                                    8.dp.roundToPx())
+                                                    8.dp.roundToPx() -
+                                                    16.dp.roundToPx())
                                                 .toDp()
                                         }
                                     } else {

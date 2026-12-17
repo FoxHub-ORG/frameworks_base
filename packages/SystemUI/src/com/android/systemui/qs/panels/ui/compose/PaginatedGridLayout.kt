@@ -171,7 +171,10 @@ constructor(
                     Row(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
-                            .padding(top = { 8.dp.roundToPx() }),
+                            .padding(
+                                top = { 6.dp.roundToPx() },
+                                bottom = { 6.dp.roundToPx() },
+                            ),
                         horizontalArrangement = spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
