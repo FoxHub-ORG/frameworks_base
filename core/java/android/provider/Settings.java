@@ -7759,12 +7759,6 @@ public final class Settings {
         public static final String QS_DUAL_SHADE_SWIPE_AREA = "qs_dual_shade_swipe_area";
 
         /**
-         * Whether to use the ColorOS 17 floating glass dock bar in Launcher3
-         * @hide
-         */
-        public static final String COLOROS_DOCK_ENABLED = "coloros_dock_enabled";
-
-        /**
          * Gesture navbar length mode.
          * Supported modes: 0 for short length, 1 for normal and 2 for long.
          * @hide
