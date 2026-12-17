@@ -1076,7 +1076,7 @@ constructor(
                                                 if (isLandscape && dualShadeLayout) Alignment.End
                                                 else Alignment.CenterHorizontally
                                             )
-                                            .widthIn(max = 420.dp)
+                                            .widthIn(max = if (isLandscape) 420.dp else 380.dp)
                                             .padding(horizontal = 16.dp)
                                     } else {
                                         Modifier.padding(horizontal = 23.dp)
