@@ -103,7 +103,7 @@ constructor(
         private const val PUSHBACK_SCALE_FOR_LAUNCHER = 0.05f
 
         private const val PUSHBACK_SCALE_FOR_APP = 0.025f
-        private const val SHADE_BLUR_STEP_PX = 2
+        private const val SHADE_BLUR_STEP_PX = 6
         private const val SHADE_BLUR_SCALE_STEPS = 512f
 
         private const val TAG = "DepthController"
@@ -280,6 +280,11 @@ constructor(
         combinedBlur = max(combinedBlur, blurUtils.blurRadiusOfRatio(qsExpandedRatio))
         combinedBlur = max(combinedBlur, blurUtils.blurRadiusOfRatio(transitionToFullShadeProgress))
         var shadeRadius = max(combinedBlur, wakeAndUnlockBlurRadius)
+
+        // Lower blur by ~35% when viewing the notification panel without QS expanded.
+        if (qsPanelExpansion < 0.15f && shadeRadius != wakeAndUnlockBlurRadius) {
+            shadeRadius *= 0.65f
+        }
 
         if (areBlursDisabledForAppLaunch || blursDisabledForUnlock) {
             shadeRadius = 0f

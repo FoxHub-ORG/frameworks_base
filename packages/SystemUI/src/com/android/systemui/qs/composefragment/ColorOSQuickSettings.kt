@@ -753,16 +753,20 @@ private fun ColorOSVerticalSlider(
                     .fillMaxHeight(local.coerceIn(0.001f, 1f))
                     .background(ColorOSSliderFill)
         )
-        val iconRotation by animateFloatAsState(
+        val animatedIconRotation by animateFloatAsState(
             targetValue = if (rotateIconWithValue) local * 180f else 0f,
             animationSpec = tween(durationMillis = 120),
             label = "colorOSSliderIconRotation",
         )
-        val waveScale by animateFloatAsState(
+        val iconRotation =
+            if (dragging && rotateIconWithValue) local * 180f else animatedIconRotation
+        val animatedWaveScale by animateFloatAsState(
             targetValue = if (animateIconPulse) 0.9f + local * 0.2f else 1f,
             animationSpec = cosSpring(0f, 0.35f),
             label = "colorOSSliderIconScale",
         )
+        val waveScale =
+            if (dragging && animateIconPulse) 0.9f + local * 0.2f else animatedWaveScale
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
