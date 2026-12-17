@@ -655,6 +655,8 @@ private fun ColorOSVerticalSlider(
     modifier: Modifier = Modifier,
     iconSize: Dp = ColorOSSliderIconSize,
     fullIconTint: Color? = null,
+    rotateIconWithValue: Boolean = false,
+    animateIconPulse: Boolean = false,
     snap: (Float) -> Float = { it },
     onLongPress: (() -> Unit)? = null,
 ) {
@@ -751,6 +753,16 @@ private fun ColorOSVerticalSlider(
                     .fillMaxHeight(local.coerceIn(0.001f, 1f))
                     .background(ColorOSSliderFill)
         )
+        val iconRotation by animateFloatAsState(
+            targetValue = if (rotateIconWithValue) local * 180f else 0f,
+            animationSpec = tween(durationMillis = 120),
+            label = "colorOSSliderIconRotation",
+        )
+        val waveScale by animateFloatAsState(
+            targetValue = if (animateIconPulse) 0.9f + local * 0.2f else 1f,
+            animationSpec = cosSpring(0f, 0.35f),
+            label = "colorOSSliderIconScale",
+        )
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
@@ -763,7 +775,14 @@ private fun ColorOSVerticalSlider(
             modifier =
                 Modifier.align(Alignment.BottomCenter)
                     .padding(bottom = ColorOSSliderIconBottomInset)
-                    .size(iconSize),
+                    .size(iconSize)
+                    .graphicsLayer {
+                        if (rotateIconWithValue) rotationZ = iconRotation
+                        if (animateIconPulse) {
+                            scaleX = waveScale
+                            scaleY = waveScale
+                        }
+                    },
         )
     }
 }
@@ -788,6 +807,7 @@ private fun ColorOSBrightnessSlider(
         iconRes = R.drawable.ic_coloros_brightness,
         iconTint = ColorOSBrightnessFull,
         fullIconTint = ColorOSBrightnessFull,
+        rotateIconWithValue = true,
         label = stringResource(R.string.quick_settings_brightness_dialog_title),
         glass = glass,
         onChange = { f -> scope.launch { viewModel.onDrag(Drag.Dragging(toGamma(f))) } },
@@ -825,10 +845,12 @@ private fun ColorOSVolumeSlider(
                 silent && headphones -> R.drawable.ic_coloros_volume_headphones_mute
                 headphones -> R.drawable.ic_coloros_volume_headphones
                 silent -> R.drawable.ic_coloros_volume_mute
+                fraction >= 0.5f -> R.drawable.ic_coloros_volume_high
                 else -> R.drawable.ic_coloros_volume
             },
         iconTint = glass.accent,
         iconSize = if (headphones) ColorOSVolumeHeadphonesIconSize else ColorOSVolumeIconSize,
+        animateIconPulse = true,
         label = stringResource(R.string.stream_music),
         glass = glass,
         onChange = { f -> scope.launch { audioVolumeInteractor.setVolume(stream, toVolume(f)) } },
