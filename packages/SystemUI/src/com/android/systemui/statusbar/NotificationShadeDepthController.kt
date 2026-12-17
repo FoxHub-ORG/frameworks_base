@@ -363,7 +363,7 @@ constructor(
         }
         val quantized =
             ((blur + SHADE_BLUR_STEP_PX / 2) / SHADE_BLUR_STEP_PX) * SHADE_BLUR_STEP_PX
-        return MathUtils.constrain(quantized, 0, min(blurUtils.maxBlurRadius.toInt(), MAX_SHADE_BLUR_RADIUS_PX))
+        return MathUtils.constrain(quantized, 0, Math.min(blurUtils.maxBlurRadius.toInt(), MAX_SHADE_BLUR_RADIUS_PX))
     }
 
     private fun getPushbackScale(isHomeFocused: Boolean): Float =
