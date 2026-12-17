@@ -338,6 +338,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     private float mDualShadeAlpha = 1f;
     private boolean mQsSplitShadeEnabledLegacy;
     private boolean isQsSplitShadeEnabledLegacy() {
+        if (mDualShade != null && mDualShade.isActive()) {
+            return false;
+        }
     if (!mQsSplitShadeEnabledLegacy) {
         return false;
     }
