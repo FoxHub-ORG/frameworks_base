@@ -18,6 +18,12 @@
 package com.android.systemui.statusbar.notification.stack.domain.interactor
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
+import com.android.systemui.common.coroutine.ConflatedCallbackFlow.conflatedCallbackFlow
 import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryUdfpsInteractor
@@ -31,6 +37,7 @@ import com.android.systemui.statusbar.policy.SplitShadeStateController
 import dagger.Lazy
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +45,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /** Encapsulates business-logic specifically related to the shared notification stack container. */
 @OptIn(FlowPreview::class)
@@ -82,6 +90,24 @@ constructor(
             notificationStackChangedDebounced.debounce(20L)
         }
 
+    private val dualShadeSettingChanges: Flow<Unit> =
+        conflatedCallbackFlow {
+            val observer =
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) {
+                        trySend(Unit)
+                    }
+                }
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(Settings.System.QS_DUAL_SHADE),
+                false,
+                observer,
+                UserHandle.USER_ALL,
+            )
+            trySend(Unit)
+            awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+        }
+
     /* Warning: Even though the value it emits only contains the split shade status, this flow must
      * emit a value whenever the configuration *or* the split shade status changes. Adding a
      * distinctUntilChanged() to this would cause configurationBasedDimensions to miss configuration
@@ -89,7 +115,7 @@ constructor(
      */
     @Deprecated("Use SharedNotificationContainerViewModel.ConfigurationBasedDimensions instead")
     val configurationBasedDimensions: Flow<ConfigurationBasedDimensions> =
-        configurationInteractor.onAnyConfigurationChange
+        combine(configurationInteractor.onAnyConfigurationChange, dualShadeSettingChanges) { _, _ -> }
             .map {
                 val shouldUseSplitShade =
                     splitShadeStateController
