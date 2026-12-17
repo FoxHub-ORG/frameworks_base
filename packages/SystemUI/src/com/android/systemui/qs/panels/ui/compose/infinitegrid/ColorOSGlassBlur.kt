@@ -73,7 +73,7 @@ internal val LocalColorOSGlassBlur = compositionLocalOf<ColorOSGlassBlur?> { nul
  * The blur radius, tuned for smooth 120fps SurfaceFlinger composition on tablet displays
  * while keeping the frosted ColorOS glass look.
  */
-private val ColorOSGlassBlurRadius = 12.dp
+private val ColorOSGlassBlurRadius = 16.dp
 
 /**
  * Overrides the blur radius, in pixels, to match it by eye on a device:
@@ -234,7 +234,7 @@ internal fun Modifier.colorOSGlassBlur(
     val blur = LocalColorOSGlassBlur.current ?: return this
     val view = LocalView.current
     val region = remember(view) { ColorOSGlassRegion(view) }
-    val defaultRadius = with(LocalDensity.current) { ColorOSGlassBlurRadius.roundToPx().coerceAtMost(36) }
+    val defaultRadius = with(LocalDensity.current) { ColorOSGlassBlurRadius.roundToPx().coerceAtMost(48) }
     // The part of the element that is in the window, in its own coordinates.
     var visible by remember { mutableStateOf<Rect?>(null) }
 
