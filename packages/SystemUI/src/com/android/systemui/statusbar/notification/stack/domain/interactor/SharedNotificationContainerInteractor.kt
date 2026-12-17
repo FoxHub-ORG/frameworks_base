@@ -105,7 +105,7 @@ constructor(
                                 android.content.res.Configuration.ORIENTATION_LANDSCAPE
                     val centeredMargin =
                         if (isTabletLandscapeSingle) {
-                            val maxPanelWidthPx = (480 * displayMetrics.density).toInt()
+                            val maxPanelWidthPx = (620 * displayMetrics.density).toInt()
                             ((displayMetrics.widthPixels - maxPanelWidthPx) / 2)
                                 .coerceAtLeast(baseMarginHorizontal)
                         } else {
