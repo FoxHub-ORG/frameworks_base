@@ -82,7 +82,9 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.SmallTileContent
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.colorOSTileRim
 import com.android.systemui.qs.panels.ui.viewmodel.EditModeViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
+import com.android.systemui.common.ui.compose.load
 import com.android.systemui.qs.pipeline.shared.TileSpec
+import com.android.systemui.qs.shared.model.TileCategory
 import com.android.systemui.res.R
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -552,10 +554,34 @@ internal fun ColorOSEditor(editViewModel: EditModeViewModel, modifier: Modifier 
                 )
             }
 
-            // Section 2: Available Tiles Grid
+            // Section 2: Available Tiles Grid (grouped by category)
             val availableSpecs = availableTiles.map { it.tileSpec }
-            val availableRows = (availableSpecs.size + columns - 1) / columns
-            val availableGridHeight = cellH * availableRows.coerceAtLeast(1)
+            val groupedAvailable =
+                remember(availableTiles) {
+                    TileCategory.entries.mapNotNull { cat ->
+                        val items = availableTiles.filter { it.category == cat }
+                        if (items.isEmpty()) null else cat to items
+                    }
+                }
+            val categoryHeaderH = 28.dp
+            val categoryHeaderHPx = with(density) { categoryHeaderH.toPx() }
+            val availableHeaderOffsets = mutableListOf<Pair<TileCategory, Float>>()
+            val availableSlotOffsets = mutableMapOf<TileSpec, Offset>()
+            var curY = 0f
+            groupedAvailable.forEach { (cat, items) ->
+                availableHeaderOffsets += cat to curY
+                curY += categoryHeaderHPx
+                items.forEachIndexed { idx, tile ->
+                    val col = idx % columns
+                    val row = idx / columns
+                    availableSlotOffsets[tile.tileSpec] = Offset(col * cellWPx, curY + row * cellHPx)
+                }
+                val rows = (items.size + columns - 1) / columns
+                curY += rows * cellHPx + with(density) { 8.dp.toPx() }
+            }
+            val availableGridHeight =
+                if (availableSpecs.isEmpty()) cellH
+                else with(density) { curY.toDp() }
 
             Box(
                 Modifier.fillMaxWidth()
@@ -579,10 +605,34 @@ internal fun ColorOSEditor(editViewModel: EditModeViewModel, modifier: Modifier 
                     )
                 }
 
+                availableHeaderOffsets.forEach { (cat, headerY) ->
+                    Row(
+                        modifier =
+                            Modifier.offset { IntOffset(0, headerY.roundToInt()) }
+                                .height(categoryHeaderH)
+                                .padding(horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(cat.iconId),
+                            contentDescription = null,
+                            tint = labelColor.copy(alpha = 0.65f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = cat.label.load() ?: "",
+                            color = labelColor.copy(alpha = 0.65f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
                 availableSpecs.forEachIndexed { index, spec ->
                     val tile = bySpec[spec] ?: return@forEachIndexed
                     val isBeingDragged = dragState.draggingSpec == spec
-                    val slot = slotOf(index)
+                    val slot = availableSlotOffsets[spec] ?: slotOf(index)
 
                     key(spec) {
                         Box(
@@ -601,7 +651,7 @@ internal fun ColorOSEditor(editViewModel: EditModeViewModel, modifier: Modifier 
                                                 HapticFeedbackType.LongPress
                                             )
                                             val startRoot =
-                                                dragState.availableGridBounds.topLeft + slotOf(index)
+                                                dragState.availableGridBounds.topLeft + slot
                                             dragState.draggingSpec = spec
                                             dragState.dragSection = DragSection.AVAILABLE
                                             dragState.initialIndex = index
