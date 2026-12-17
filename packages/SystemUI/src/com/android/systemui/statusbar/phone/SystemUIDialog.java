@@ -315,6 +315,14 @@ public class SystemUIDialog extends AlertDialog {
         mLastConfigurationHeightDp = config.screenHeightDp;
         final Window window = getWindow();
         updateWindowSize(window);
+        if (mBlurInteractor != null && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
+            int blurRadius = getContext().getResources().getDimensionPixelSize(
+                    R.dimen.max_window_blur_radius);
+            if (blurRadius > 0) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+                window.setBackgroundBlurRadius(blurRadius);
+            }
+        }
 
         for (int i = 0; i < mOnCreateRunnables.size(); i++) {
             mOnCreateRunnables.get(i).run();
