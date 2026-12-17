@@ -1655,7 +1655,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         // in this case they are rendered off-screen
         final boolean colorOsPanel = isColorOsPanel();
         final int colorOsBottomLift = colorOsPanel
-                ? Math.round(84f * mPanelView.getResources().getDisplayMetrics().density) : 0;
+                ? Math.round(104f * mPanelView.getResources().getDisplayMetrics().density) : 0;
         final int notificationsScrimBottom = mSplitShadeEnabled
                 ? bottom
                 : (colorOsPanel
