@@ -350,6 +350,26 @@ public class SystemUIDialog extends AlertDialog {
         );
     }
 
+    @Override
+    public void dismiss() {
+        clearBlurImmediately();
+        super.dismiss();
+    }
+
+    private void clearBlurImmediately() {
+        final Window window = getWindow();
+        if (window != null) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            if (attrs != null) {
+                attrs.setBlurBehindRadius(0);
+                window.setAttributes(attrs);
+            }
+            window.setBackgroundBlurRadius(0);
+            window.setDimAmount(0f);
+        }
+    }
+
     /**
      * Updates the size of the given window.
      *
