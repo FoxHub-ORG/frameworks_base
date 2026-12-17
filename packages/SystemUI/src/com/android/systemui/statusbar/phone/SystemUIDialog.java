@@ -30,6 +30,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.SystemProperties;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
@@ -317,7 +318,9 @@ public class SystemUIDialog extends AlertDialog {
         mLastConfigurationHeightDp = config.screenHeightDp;
         final Window window = getWindow();
         updateWindowSize(window);
-        if (mBlurInteractor != null && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
+        if (isColorOSQsPanelStyle(getContext())
+                && mBlurInteractor != null
+                && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
             int blurRadius = getContext().getResources().getDimensionPixelSize(
                     R.dimen.max_window_blur_radius);
             if (blurRadius > 0) {
@@ -741,9 +744,19 @@ public class SystemUIDialog extends AlertDialog {
         final TypedValue outValue = new TypedValue();
         context.getTheme().resolveAttribute(android.R.attr.windowBackground, outValue, true);
         viewWithBackground.setBackground(context.getDrawable(outValue.resourceId));
-        if (mBlurInteractor != null && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
+        if (isColorOSQsPanelStyle(context)
+                && mBlurInteractor != null
+                && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
             applyGlassDialogBackground(window);
         }
+    }
+
+    private static boolean isColorOSQsPanelStyle(@NonNull Context context) {
+        return Settings.System.getIntForUser(
+                context.getContentResolver(),
+                Settings.System.QS_PANEL_STYLE,
+                2 /* QS_PANEL_STYLE_COLOROS */,
+                UserHandle.USER_CURRENT) == 2;
     }
 
     private void applyGlassDialogBackground(@NonNull Window window) {
