@@ -324,12 +324,8 @@ public class SystemUIDialog extends AlertDialog {
             int blurRadius = getContext().getResources().getDimensionPixelSize(
                     R.dimen.max_window_blur_radius);
             if (blurRadius > 0) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-                WindowManager.LayoutParams attrs = window.getAttributes();
-                attrs.setBlurBehindRadius(36);
-                window.setAttributes(attrs);
                 window.setBackgroundBlurRadius(Math.min(blurRadius, 48));
-                window.setDimAmount(0.35f);
+                window.setDimAmount(0.32f);
                 applyGlassDialogBackground(window);
             }
         }
