@@ -96,12 +96,26 @@ constructor(
                         .get()
                         .shouldUseSplitNotificationShade(context.resources)
                 with(context.resources) {
+                    val baseMarginHorizontal =
+                        getDimensionPixelSize(R.dimen.notification_panel_margin_horizontal)
+                    val isTabletLandscapeSingle =
+                        !shouldUseSplitShade &&
+                            configuration.smallestScreenWidthDp >= 600 &&
+                            configuration.orientation ==
+                                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    val centeredMargin =
+                        if (isTabletLandscapeSingle) {
+                            val maxPanelWidthPx = (480 * displayMetrics.density).toInt()
+                            ((displayMetrics.widthPixels - maxPanelWidthPx) / 2)
+                                .coerceAtLeast(baseMarginHorizontal)
+                        } else {
+                            baseMarginHorizontal
+                        }
                     ConfigurationBasedDimensions(
                         useSplitShade = shouldUseSplitShade,
                         useLargeScreenHeader =
                             getBoolean(R.bool.config_use_large_screen_shade_header),
-                        marginHorizontal =
-                            getDimensionPixelSize(R.dimen.notification_panel_margin_horizontal),
+                        marginHorizontal = centeredMargin,
                         marginBottom =
                             getDimensionPixelSize(R.dimen.notification_panel_margin_bottom),
                         marginTop = getDimensionPixelSize(R.dimen.notification_panel_margin_top),
