@@ -2051,7 +2051,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                 updateQsState();
             }
         }
-        if (!isQsSplitShadeEnabledLegacy() && mTwoFingerExpandPossible
+        if (!isQsSplitShadeEnabledLegacy()
+                && (mTwoFingerExpandPossible || (mDualShade.isActive() && isFullyCollapsed && isExpansionEnabled()))
                 && isOpenQsEvent(event) && (isInStatusBar || mDualShade.isActive())) {
             mMetricsLogger.count(COUNTER_PANEL_OPEN_QS, 1);
             if (mDualShade.isActive()) {
