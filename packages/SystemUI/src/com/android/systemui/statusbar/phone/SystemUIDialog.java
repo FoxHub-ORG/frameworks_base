@@ -350,12 +350,6 @@ public class SystemUIDialog extends AlertDialog {
         );
     }
 
-    @Override
-    public void dismiss() {
-        clearBlurImmediately();
-        super.dismiss();
-    }
-
     private void clearBlurImmediately() {
         final Window window = getWindow();
         if (window != null) {
@@ -461,6 +455,7 @@ public class SystemUIDialog extends AlertDialog {
 
     @Override
     protected final void onStop() {
+        clearBlurImmediately();
         super.onStop();
 
         if (mDismissReceiver != null) {
