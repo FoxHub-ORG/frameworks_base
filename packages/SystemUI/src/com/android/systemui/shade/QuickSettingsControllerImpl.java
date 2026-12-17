@@ -1604,7 +1604,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             radius = (int) MathUtils.lerp(screenCornerRadius, mScrimCornerRadius,
                     Math.min(top / (float) mScrimCornerRadius, 1f));
 
-            float bottomRadius = mSplitShadeEnabled ? screenCornerRadius : 0;
+            float bottomRadius = (mSplitShadeEnabled || isColorOsPanel())
+                    ? (isColorOsPanel() ? radius : screenCornerRadius) : 0;
             if (!getExpanded()) {
                 bottomRadius = calculateBottomCornerRadius(bottomRadius);
             }
@@ -1652,7 +1653,14 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         // Increase the height of the notifications scrim when not in split shade
         // (e.g. portrait tablet) so the rounded corners are not visible at the bottom,
         // in this case they are rendered off-screen
-        final int notificationsScrimBottom = mSplitShadeEnabled ? bottom : bottom + radius;
+        final boolean colorOsPanel = isColorOsPanel();
+        final int colorOsBottomLift = colorOsPanel
+                ? Math.round(48f * mPanelView.getResources().getDisplayMetrics().density) : 0;
+        final int notificationsScrimBottom = mSplitShadeEnabled
+                ? bottom
+                : (colorOsPanel
+                        ? Math.max(top, bottom - colorOsBottomLift)
+                        : bottom + radius);
         mScrimController.setNotificationsBounds(left, top, right, notificationsScrimBottom);
 
         if (mApplyClippingImmediatelyListener != null) {
@@ -1668,8 +1676,9 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             int nsslLeft = calculateNsslLeft(left);
             int nsslRight = calculateNsslRight(right);
             int nsslTop = getNotificationsClippingTopBounds(top);
-            int nsslBottom = bottom - mNotificationStackScrollLayoutController.getTop();
-            int bottomRadius = mSplitShadeEnabled ? radius : 0;
+            int nsslBottom = Math.max(0,
+                    bottom - colorOsBottomLift - mNotificationStackScrollLayoutController.getTop());
+            int bottomRadius = (mSplitShadeEnabled || colorOsPanel) ? radius : 0;
             // TODO (b/265193930): remove dependency on NPVC
             int topRadius = mSplitShadeEnabled
                     && mPanelViewControllerLazy.get().isExpandingFromHeadsUp() ? 0 : radius;
