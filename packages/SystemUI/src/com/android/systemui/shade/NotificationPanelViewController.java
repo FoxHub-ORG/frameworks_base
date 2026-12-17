@@ -931,7 +931,8 @@ public final class NotificationPanelViewController implements
                 context,
                 () -> {
                     mActivityStarter.startActivity(
-                            new Intent(android.provider.Settings.ACTION_NOTIFICATION_SETTINGS),
+                            new android.content.Intent(
+                                    android.provider.Settings.ACTION_NOTIFICATION_SETTINGS),
                             true /* dismissShade */);
                     return kotlin.Unit.INSTANCE;
                 },
