@@ -103,7 +103,8 @@ constructor(
         private const val PUSHBACK_SCALE_FOR_LAUNCHER = 0.05f
 
         private const val PUSHBACK_SCALE_FOR_APP = 0.025f
-        private const val SHADE_BLUR_STEP_PX = 6
+        private const val SHADE_BLUR_STEP_PX = 10
+        private const val MAX_SHADE_BLUR_RADIUS_PX = 48
         private const val SHADE_BLUR_SCALE_STEPS = 512f
 
         private const val TAG = "DepthController"
@@ -362,7 +363,7 @@ constructor(
         }
         val quantized =
             ((blur + SHADE_BLUR_STEP_PX / 2) / SHADE_BLUR_STEP_PX) * SHADE_BLUR_STEP_PX
-        return MathUtils.constrain(quantized, 0, blurUtils.maxBlurRadius.toInt())
+        return MathUtils.constrain(quantized, 0, min(blurUtils.maxBlurRadius.toInt(), MAX_SHADE_BLUR_RADIUS_PX))
     }
 
     private fun getPushbackScale(isHomeFocused: Boolean): Float =
@@ -375,7 +376,7 @@ constructor(
             updateScheduled = false
             val (blur, zoomOutFromShadeRadius) = computeBlurAndZoomOut()
 
-            val isBlurNegligible = java.lang.Math.abs(blur - lastAppliedBlur) < 2
+            val isBlurNegligible = java.lang.Math.abs(blur - lastAppliedBlur) < 4
             val isZoomNegligible = java.lang.Math.abs(zoomOutFromShadeRadius - lastZoomOut) < 0.005f
             val isAtBoundaries = blur <= 1 || blur >= maxBlurRadiusPx - 1 || zoomOutFromShadeRadius <= 0.001f || zoomOutFromShadeRadius >= 0.999f
             if (isBlurNegligible && isZoomNegligible && !isAtBoundaries) {
