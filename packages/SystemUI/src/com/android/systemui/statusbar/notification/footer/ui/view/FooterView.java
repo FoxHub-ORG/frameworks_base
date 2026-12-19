@@ -113,17 +113,18 @@ public class FooterView extends StackScrollerDecorView {
      */
     public void setClearAllButtonVisible(boolean visible, boolean animate,
             Consumer<Boolean> onAnimationEnded) {
-        boolean isColorOsDualShade = android.provider.Settings.System.getIntForUser(
+        boolean hasColorOsControls = (getResources().getConfiguration().smallestScreenWidthDp >= 600
+                || android.provider.Settings.System.getIntForUser(
                 getContext().getContentResolver(),
                 android.provider.Settings.System.QS_DUAL_SHADE,
                 getResources().getBoolean(R.bool.config_use_dual_shade_by_default) ? 1 : 0,
-                android.os.UserHandle.USER_CURRENT) != 0
+                android.os.UserHandle.USER_CURRENT) != 0)
                 && android.provider.Settings.System.getIntForUser(
                 getContext().getContentResolver(),
                 android.provider.Settings.System.QS_PANEL_STYLE,
                 2,
                 android.os.UserHandle.USER_CURRENT) == 2;
-        setSecondaryVisible(visible && !isColorOsDualShade, animate, onAnimationEnded);
+        setSecondaryVisible(visible && !hasColorOsControls, animate, onAnimationEnded);
     }
 
     /** See {@link this#setShouldBeHidden} below. */

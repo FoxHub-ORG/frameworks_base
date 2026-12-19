@@ -926,6 +926,10 @@ constructor(
     private fun ContentScope.QuickSettingsElement(modifier: Modifier = Modifier) {
         val qqsPadding = viewModel.qqsHeaderHeight
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
+        val config = LocalConfiguration.current
+        val tabletColorOS = LocalColorOSQsStyle.current && config.smallestScreenWidthDp >= 600
+        val topSpace = if (tabletColorOS) 4.dp else qsExtraPadding
+        val controlHeader = if (tabletColorOS) 72.dp else maxOf(qsExtraPadding, 57.dp)
         Column(
             modifier =
                 modifier.collapseExpandSemanticAction(
@@ -974,9 +978,9 @@ constructor(
                         val containerViewModel = viewModel.containerViewModel
                         val qsStyle = rememberInfinityQsStyle()
                         Spacer(
-                            modifier = Modifier.height { qqsPadding + qsExtraPadding.roundToPx() }
+                            modifier = Modifier.height { qqsPadding + topSpace.roundToPx() }
                         )
-                        if (qsStyle != INFINITY_QS_STYLE_STOCK) {
+                        if (!tabletColorOS && qsStyle != INFINITY_QS_STYLE_STOCK) {
                             Element(
                                 Elements.InfinityModule,
                                 modifier = Modifier
@@ -1059,7 +1063,8 @@ constructor(
                                         with(density) {
                                             (viewModel.qsScrollHeight -
                                                     qqsPadding -
-                                                    qsExtraPadding.roundToPx() -
+                                                    topSpace.roundToPx() -
+                                                    (if (tabletColorOS) controlHeader.roundToPx() else 0) -
                                                     QuickSettingsShade.Dimensions.VerticalPadding
                                                         .roundToPx() -
                                                     8.dp.roundToPx() -
@@ -1069,22 +1074,23 @@ constructor(
                                     } else {
                                         Dp.Unspecified
                                     }
-                                val isTablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
-                                val isLandscape =
-                                    LocalConfiguration.current.orientation ==
-                                        Configuration.ORIENTATION_LANDSCAPE
                                 val colorOSModifier =
-                                    if (isTablet && dualShadeLayout) {
+                                    if (tabletColorOS) {
+                                        // The reference rail occupies about 22% of the landscape
+                                        // display. Bound the size for narrow and desktop windows.
+                                        val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+                                        val rail = if (landscape) {
+                                            (config.screenWidthDp * 0.225f).dp.coerceIn(284.dp, 368.dp)
+                                        } else {
+                                            (config.screenWidthDp * 0.40f).dp.coerceIn(284.dp, 348.dp)
+                                        }
                                         Modifier.fillMaxWidth()
-                                            .wrapContentWidth(Alignment.End)
-                                            .widthIn(max = if (isLandscape) 388.dp else 356.dp)
-                                            .padding(start = 16.dp, end = 12.dp)
-                                            .offset(y = (-8).dp)
-                                    } else if (isTablet) {
-                                        Modifier.fillMaxWidth()
-                                            .wrapContentWidth(Alignment.CenterHorizontally)
-                                            .widthIn(max = if (isLandscape) 420.dp else 380.dp)
-                                            .padding(horizontal = 16.dp)
+                                            .wrapContentWidth(
+                                                if (!dualShadeLayout && viewModel.isInSplitShade) Alignment.CenterHorizontally
+                                                else Alignment.End
+                                            )
+                                            .widthIn(max = rail + 16.dp)
+                                            .padding(horizontal = 8.dp)
                                     } else {
                                         Modifier.padding(horizontal = 23.dp)
                                     }
@@ -1132,7 +1138,7 @@ constructor(
                                         modifier = colorOSModifier,
                                         availableHeight = colorOSAvailableHeight,
                                         onFitChanged = {},
-                                        headerHeight = maxOf(qsExtraPadding, 57.dp),
+                                        headerHeight = controlHeader,
                                         header = {
                                             val settings by
                                                 viewModel.footerActionsViewModel.settings
@@ -1144,7 +1150,9 @@ constructor(
                                                 },
                                                 onSettings = settings?.onClick,
                                                 onEditLongClick = settings?.onLongClick,
-                                                onPowerMenu =
+                                                onSettingsLongClick = if (tabletColorOS)
+                                                    viewModel.footerActionsViewModel.power?.onClick else null,
+                                                onPowerMenu = if (tabletColorOS) null else
                                                     viewModel.footerActionsViewModel.power?.onClick,
                                             )
                                         },

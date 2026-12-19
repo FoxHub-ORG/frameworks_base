@@ -68,6 +68,10 @@ object ShadeColors {
     fun notificationScrim(context: Context, blurSupported: Boolean): Int {
         return if (blurSupported) {
             if (isColorOSBlurStyle(context)) {
+                // Leave the wallpaper visible between individual notification cards.
+                if (context.resources.configuration.smallestScreenWidthDp >= 600) {
+                    return if (isNightMode(context)) 0x16000000 else 0x18FFFFFF
+                }
                 return if (isNightMode(context)) 0x59000000 else 0x4DFFFFFF
             }
             notificationScrimStandard(context)

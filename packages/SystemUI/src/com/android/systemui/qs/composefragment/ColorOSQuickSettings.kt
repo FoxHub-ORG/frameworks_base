@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -223,11 +224,12 @@ internal fun colorOSFit(
     availableHeight: Dp,
     labelHeight: Dp,
     iconRowGap: Dp,
+    maxRows: Int = ColorOSGridRows,
 ): ColorOSFit {
     if (availableHeight == Dp.Unspecified || availableHeight <= 0.dp) {
-        return ColorOSFit(columnSize, ColorOSGridRows, fits = true)
+        return ColorOSFit(columnSize, maxRows, fits = true)
     }
-    for (rows in ColorOSGridRows downTo ColorOSMinGridRows) {
+    for (rows in maxRows downTo ColorOSMinGridRows) {
         // Gaps: between the four blocks (3) and inside the media row (1).
         val fixed =
             ColorOSGap * 4 +
@@ -235,13 +237,13 @@ internal fun colorOSFit(
                 ColorOSGridHeadroom +
                 labelHeight * rows +
                 iconRowGap * (rows - 1) +
-                ColorOSGridFooterHeight
+                (if (maxRows == 4) 18.dp else ColorOSGridFooterHeight)
         val tileSize = (availableHeight - fixed) / (4 + rows)
-        if (tileSize >= ColorOSMinTileSize) {
+        if (tileSize >= (if (maxRows == 4) 48.dp else ColorOSMinTileSize)) {
             return ColorOSFit(minOf(columnSize, tileSize), rows, fits = true)
         }
     }
-    return ColorOSFit(columnSize, ColorOSGridRows, fits = false)
+    return ColorOSFit(columnSize, maxRows, fits = false)
 }
 
 /**
@@ -326,9 +328,10 @@ internal fun ContentScope.ColorOSQuickSettingsLayout(
         val labelsHidden = rememberQSTileLabelHide()
         val labelHeight = if (labelsHidden) 0.dp else CommonTileDefaults.ClassicLabelHeight
         val iconRowGap = colorOSIconRowGap(labelsHidden)
+        val maxRows = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) 4 else ColorOSGridRows
         val fit =
-            remember(columnSize, availableHeight, labelHeight, iconRowGap) {
-                colorOSFit(columnSize, availableHeight, labelHeight, iconRowGap)
+            remember(columnSize, availableHeight, labelHeight, iconRowGap, maxRows) {
+                colorOSFit(columnSize, availableHeight, labelHeight, iconRowGap, maxRows)
             }
         SideEffect { onFitChanged(fit.fits) }
         val tileSize = fit.tileSize
@@ -494,6 +497,15 @@ internal fun ContentScope.ColorOSTopModules(
                     horizontalArrangement = spacedBy(ColorOSGap),
                     modifier = Modifier.colorOSSwitchArc().colorOSModuleReveal(3, reveal),
                 ) {
+                    val tablet = LocalConfiguration.current.smallestScreenWidthDp >= 600
+                    if (tablet) {
+                        ColorOSRingerSwitch(
+                            audioVolumeInteractor = audioVolumeInteractor,
+                            glass = glass,
+                            height = tileSize,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     if (pillTile != null) {
                         with(infiniteGridLayout) {
                             ColorOSWideTile(pillTile, listening, Modifier.weight(1f))
@@ -506,12 +518,14 @@ internal fun ContentScope.ColorOSTopModules(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    ColorOSRingerSwitch(
-                        audioVolumeInteractor = audioVolumeInteractor,
-                        glass = glass,
-                        height = tileSize,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (!tablet) {
+                        ColorOSRingerSwitch(
+                            audioVolumeInteractor = audioVolumeInteractor,
+                            glass = glass,
+                            height = tileSize,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
     }

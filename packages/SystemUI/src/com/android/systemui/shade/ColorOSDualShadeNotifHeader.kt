@@ -19,7 +19,10 @@ import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
-import android.provider.Settings
+import android.view.ViewTreeObserver
+import android.view.WindowInsets
+import com.android.systemui.statusbar.notification.row.ExpandableNotificationRow
+import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.format.DateFormat
@@ -45,6 +48,7 @@ class ColorOSDualShadeNotifHeader(
     context: Context,
     private val onNotificationSettingsClick: () -> Unit,
     private val onClearAllClick: () -> Unit,
+    private val stack: NotificationStackScrollLayout,
 ) : FrameLayout(context) {
 
     private val density get() = resources.displayMetrics.density
@@ -58,6 +62,11 @@ class ColorOSDualShadeNotifHeader(
     private val batteryText: TextView
     private val sectionTitle: TextView
     private val clearAllButton: ImageButton
+    private val bottomClear: ImageButton
+    private val stackPosition = IntArray(2)
+    private val panelPosition = IntArray(2)
+    private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { alignWithStack() }
+    private var silentOnly = false
 
     private var receiverRegistered = false
     private val statusReceiver =
@@ -119,7 +128,7 @@ class ColorOSDualShadeNotifHeader(
 
         clockView =
             TextView(context).apply {
-                textSize = if (tablet) 38f else 36f
+                textSize = if (tablet) 39f else 36f
                 if (tablet) letterSpacing = -0.035f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 includeFontPadding = false
@@ -156,22 +165,7 @@ class ColorOSDualShadeNotifHeader(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = dp(8) }
             }
-        if (tablet) {
-            statusRow.setPaddingRelative(dp(10), dp(4), dp(10), dp(4))
-            statusRow.background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.argb(40, 255, 255, 255))
-                setStroke(dp(1), Color.argb(56, 255, 255, 255))
-            }
-            rightCol.orientation = LinearLayout.HORIZONTAL
-            rightCol.gravity = Gravity.CENTER_VERTICAL
-            rightCol.addView(statusRow, 0, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(12) })
-        } else {
-            rightCol.addView(statusRow)
-        }
+        rightCol.addView(statusRow)
 
         bluetoothIcon =
             ImageView(context).apply {
@@ -208,7 +202,7 @@ class ColorOSDualShadeNotifHeader(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply {
-                        topMargin = dp(if (tablet) 6 else 18)
+                        topMargin = dp(if (tablet) 14 else 18)
                         bottomMargin = dp(4)
                     }
             }
@@ -217,7 +211,7 @@ class ColorOSDualShadeNotifHeader(
         sectionTitle =
             TextView(context).apply {
                 text = context.getString(R.string.notification_section_header_alerting)
-                textSize = 20f
+                textSize = if (tablet) 24f else 20f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 layoutParams =
@@ -228,9 +222,30 @@ class ColorOSDualShadeNotifHeader(
         clearAllButton =
             createGlassCircleButton(R.drawable.ic_close, dp(if (tablet) 48 else 30), dp(if (tablet) 20 else 16)).apply {
                 contentDescription = context.getString(R.string.accessibility_clear_all)
-                setOnClickListener { onClearAllClick() }
+                setOnClickListener {
+                    if (silentOnly) stack.clearSilentNotifications(false, false)
+                    else onClearAllClick()
+                }
             }
         sectionRow.addView(clearAllButton)
+
+        bottomClear = ImageButton(context).apply {
+            contentDescription = context.getString(R.string.accessibility_clear_all)
+            setImageResource(R.drawable.ic_close)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0x8876B7FF.toInt(), 0x80968BAB.toInt()),
+            ).apply {
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), 0x88FFFFFF.toInt())
+            }
+            visibility = GONE
+            setOnClickListener { onClearAllClick() }
+        }
+        addView(bottomClear, LayoutParams(dp(96), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         updateLayoutDimensions()
     }
@@ -253,27 +268,53 @@ class ColorOSDualShadeNotifHeader(
     }
 
     fun updateLayoutDimensions() {
-        val config = resources.configuration
-        val isTabletLandscape =
-            config.smallestScreenWidthDp >= 600 &&
-                config.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val lp = columnContainer.layoutParams as LayoutParams
-        lp.width =
-            if (isTabletLandscape) {
-                minOf(dp(620), resources.displayMetrics.widthPixels - dp(32))
-            } else {
-                LayoutParams.MATCH_PARENT
-            }
-        columnContainer.layoutParams = lp
-        columnContainer.setPadding(dp(20), 0, dp(20), 0)
+        columnContainer.setPaddingRelative(dp(8), 0, dp(8), 0)
+        requestLayout()
     }
 
-    fun updateTopInset(topInsetPx: Int) {
-        setPadding(0, topInsetPx + dp(if (tablet) 6 else 12), 0, 0)
+    // The stack can be centered or share the screen with QS. Anchor both controls
+    // to its actual bounds, excluding the translation already applied during a swipe.
+    private fun alignWithStack() {
+        if (visibility != VISIBLE || !isShown || stack.width <= 0 || width <= 0) return
+        stack.getLocationInWindow(stackPosition)
+        getLocationInWindow(panelPosition)
+        val left = stackPosition[0] - panelPosition[0] - stack.translationX + translationX
+        val targetWidth = stack.width.coerceAtMost(width)
+        val lp = columnContainer.layoutParams as LayoutParams
+        if (lp.width != targetWidth) {
+            lp.width = targetWidth
+            columnContainer.layoutParams = lp
+        }
+        val offset = left + (targetWidth - width) / 2f
+        columnContainer.translationX = offset
+        bottomClear.translationX = offset
+        val insets = rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val top = maxOf(insets?.top ?: 0, stackPosition[1] - panelPosition[1] - stack.translationY.toInt())
+        setPadding(0, top + dp(6), 0, (insets?.bottom ?: 0) + dp(16))
+
+        var clearable = false
+        var onlySilent = true
+        var hasRows = false
+        for (i in 0 until stack.childCount) {
+            val row = stack.getChildAt(i) as? ExpandableNotificationRow ?: continue
+            if (row.visibility == GONE) continue
+            val entry = row.entryAdapter ?: continue
+            hasRows = true
+            if (!entry.isAmbient) onlySilent = false
+            if (entry.isClearable) clearable = true
+        }
+        if (silentOnly != (hasRows && onlySilent)) {
+            silentOnly = hasRows && onlySilent
+            sectionTitle.setText(if (silentOnly) R.string.notification_section_header_gentle
+                else R.string.notification_section_header_alerting)
+        }
+        clearAllButton.visibility = if (clearable) VISIBLE else INVISIBLE
+        bottomClear.visibility = if (clearable && tablet) VISIBLE else GONE
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
         if (!receiverRegistered) {
             val filter =
                 IntentFilter().apply {
@@ -297,6 +338,7 @@ class ColorOSDualShadeNotifHeader(
             context.unregisterReceiver(statusReceiver)
             receiverRegistered = false
         }
+        viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
         super.onDetachedFromWindow()
     }
 

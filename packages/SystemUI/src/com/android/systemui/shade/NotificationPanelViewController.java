@@ -940,10 +940,12 @@ public final class NotificationPanelViewController implements
                     mNotificationStackScrollLayoutController.getView()
                             .clearAllNotifications(false);
                     return kotlin.Unit.INSTANCE;
-                });
+                },
+                mNotificationStackScrollLayoutController.getView());
         mColorOSNotifHeader.setVisibility(View.GONE);
+        mQsController.setColorOsHeaderUpdate(this::updateColorOsNotificationHeader);
         mView.addView(mColorOSNotifHeader, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         updateDualShadeAvailability();
         mDualShadeController.setCallback(new DualShadeCallback());
         dumpManager.registerDumpable(this);
@@ -969,20 +971,28 @@ public final class NotificationPanelViewController implements
         mQsController.setDualShadeSwitchArc(switching ? p : -1f,
                 mDualShadeController.isSwitchFromQs());
         mScrimController.setNotificationsTranslationX(notificationsTranslation);
-        final boolean showColorOsNotifHeader = active && mQsController.isColorOsPanel()
-                && !isFullyCollapsed() && mBarState == SHADE;
-        if (mColorOSNotifHeader != null) {
-            mColorOSNotifHeader.setVisibility(showColorOsNotifHeader ? View.VISIBLE : View.GONE);
-            if (showColorOsNotifHeader) {
-                android.view.WindowInsets insets = mView.getRootWindowInsets();
-                int topInset = insets != null ? insets.getSystemWindowInsetTop() : 0;
-                mColorOSNotifHeader.updateTopInset(topInset);
-                mColorOSNotifHeader.setTranslationX(notificationsTranslation);
-                mColorOSNotifHeader.setAlpha(1f - LunarisQsMotion.panelSwipeAlpha(p));
-            }
-        }
         mQsController.applyDualShadeProgress(active ? p : 1f,
                 active ? sign * (1f - p) * width : 0f, active && driveQs);
+    }
+
+    private void updateColorOsNotificationHeader() {
+        if (mColorOSNotifHeader == null) return;
+        boolean dual = mDualShadeController.isActive();
+        boolean show = mQsController.isColorOsPanel() && (dual || mQsController.isTabletColorOs())
+                && !isFullyCollapsed() && mBarState == SHADE && !mQsController.isCustomizing();
+        if (!show) {
+            mColorOSNotifHeader.setVisibility(View.GONE);
+            return;
+        }
+        float progress = dual ? mDualShadeController.getProgress()
+                : mSplitShadeEnabled ? 0f : mQsController.computeExpansionFraction();
+        float alpha = 1f - LunarisQsMotion.panelSwipeAlpha(progress);
+        mColorOSNotifHeader.setVisibility(alpha > 0f ? View.VISIBLE : View.GONE);
+        if (alpha > 0f) {
+            mColorOSNotifHeader.setTranslationX(dual
+                    ? (mView.isLayoutRtl() ? 1f : -1f) * progress * mView.getWidth() : 0f);
+            mColorOSNotifHeader.setAlpha(alpha * Math.min(1f, mExpandedFraction * 3f));
+        }
     }
 
     private void updateQsExpandNotificationsAlpha() {
@@ -1353,7 +1363,9 @@ public final class NotificationPanelViewController implements
             updateClockAppearance();
         }
         if (!onKeyguard) {
-            if (mSplitShadeEnabled || (mQsController.getSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE)) {
+            if (mQsController.isTabletColorOs() && mBarState == SHADE) {
+                stackScrollerPadding = mQsController.getDualShadeNotificationsTop();
+            } else if (mSplitShadeEnabled || (mQsController.getSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE)) {
                 // Quick settings are not on the top of the notifications
                 // when in split shade mode, so we should not add a padding for them
                 stackScrollerPadding = 0;
@@ -2256,7 +2268,7 @@ public final class NotificationPanelViewController implements
         updateQsExpandNotificationsAlpha();
 
         if (mHeaderImageEnabled) {
-            mView.post(() -> updateHeaderImage());
+            scheduleHeaderImageUpdate();
         }
         if (DEBUG_DRAWABLE) {
             mView.invalidate();
@@ -3872,7 +3884,7 @@ public final class NotificationPanelViewController implements
             updateResources();
             if (mHeaderImageEnabled) {
                 mOrientation = newConfig.orientation;
-                mView.post(() -> updateHeaderImage());
+                scheduleHeaderImageUpdate();
             }
         }
 
@@ -3906,6 +3918,7 @@ public final class NotificationPanelViewController implements
 
             // TODO: maybe add a listener for barstate
             mBarState = statusBarState;
+            updateColorOsNotificationHeader();
             ScrimUtils.get().setBarState(mBarState);
             mQsController.setBarState(statusBarState);
             updateDualShadeAvailability();
@@ -4090,7 +4103,7 @@ public final class NotificationPanelViewController implements
                         mQsHeaderLayout.setVisibility(View.GONE);
                     } else {
                         mOrientation = mView.getResources().getConfiguration().orientation;
-                        mView.post(() -> updateHeaderImage());
+                        scheduleHeaderImageUpdate();
                     }
                     break;
                 case STATUS_BAR_CUSTOM_HEADER_HEIGHT:
@@ -4098,7 +4111,7 @@ public final class NotificationPanelViewController implements
                             TunerService.parseInteger(newValue, 142);
                     mBottomFadeHeight = (int) Math.round(mHeaderImageHeight * 0.555);
                     if (mHeaderImageEnabled) {
-                        mView.post(() -> updateHeaderImage());
+                        scheduleHeaderImageUpdate();
                     }
                     break;
                 case STATUS_BAR_CUSTOM_HEADER_SHADOW:
@@ -4107,7 +4120,7 @@ public final class NotificationPanelViewController implements
                     // Force updateHeaderImage() to recompute the image alpha.
                     mShadeHeaderExpansion = -1f;
                     if (mHeaderImageEnabled) {
-                        mView.post(() -> updateHeaderImage());
+                        scheduleHeaderImageUpdate();
                     }
                     break;
                 default:
@@ -4157,7 +4170,7 @@ public final class NotificationPanelViewController implements
             updateExpandedHeight(getExpandedHeight());
             updateHeader();
             if (mHeaderImageEnabled) {
-                mView.post(() -> updateHeaderImage());
+                scheduleHeaderImageUpdate();
             }
 
             // If we are running a size change animation, the animation takes care of the height
@@ -4854,6 +4867,18 @@ public final class NotificationPanelViewController implements
         }
         if (mHeaderImageEnabled) {
             updateHeaderImage();
+        }
+    }
+
+    private boolean mHeaderImageUpdatePending;
+    private final Runnable mApplyHeaderImage = () -> {
+        mHeaderImageUpdatePending = false;
+        updateHeaderImage();
+    };
+
+    private void scheduleHeaderImageUpdate() {
+        if (!mHeaderImageUpdatePending) {
+            mHeaderImageUpdatePending = mView.post(mApplyHeaderImage);
         }
     }
 
