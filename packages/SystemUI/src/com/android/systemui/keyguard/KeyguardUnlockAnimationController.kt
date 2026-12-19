@@ -485,6 +485,27 @@ constructor(
         Log.wtf(TAG, "  launcherUnlockController != null: ${launcherUnlockController != null}")
     }
 
+    // Capture the transformed digit bounds before keyguard starts fading or moving.
+    private fun dispatchFluidClockBounds() {
+        if (notificationShadeWindowController.isLaunchingActivity ||
+            !ValueAnimator.areAnimatorsEnabled()) return
+        val digits = keyguardViewController.viewRootImpl?.view
+            ?.findViewById<View>(com.android.systemui.res.R.id.fluid_unlock_digits) ?: return
+        val bounds = android.graphics.Rect()
+        if (!digits.isShown || !digits.getGlobalVisibleRect(bounds)) return
+        digits.getBoundsOnScreen(bounds)
+        val display = digits.display ?: return
+        val event = android.content.Intent("com.fluidos.action.UNLOCK_CLOCK")
+            .setPackage("com.android.launcher3")
+            .addFlags(android.content.Intent.FLAG_RECEIVER_REGISTERED_ONLY or
+                android.content.Intent.FLAG_RECEIVER_FOREGROUND)
+            .putExtra("bounds", bounds)
+            .putExtra("display", display.displayId)
+            .putExtra("rotation", display.rotation)
+            .putExtra("start", android.os.SystemClock.uptimeMillis())
+        digits.context.sendBroadcastAsUser(event, android.os.UserHandle.CURRENT)
+    }
+
     /**
      * Called from [KeyguardStateController] to let us know that the keyguard going away state has
      * changed.
@@ -494,6 +515,7 @@ constructor(
             keyguardStateController.isKeyguardGoingAway &&
                 !statusBarStateController.leaveOpenOnKeyguardHide()
         ) {
+            dispatchFluidClockBounds()
             prepareForInWindowLauncherAnimations()
         }
 

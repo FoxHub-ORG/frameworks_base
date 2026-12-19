@@ -46,9 +46,10 @@
 
     </LinearLayout>
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
+        android:id="@+id/fluid_unlock_digits"
         android:layoutDirection="ltr"
         android:gravity="center">
         <TextClock
