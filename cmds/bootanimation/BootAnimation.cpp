@@ -620,6 +620,15 @@ void BootAnimation::projectSceneToWindow(const Display& display) {
 void BootAnimation::resizeSurface(int newWidth, int newHeight, Display& display) {
     ATRACE_CALL();
     // We assume this function is called on the animation thread.
+    // Mode events report physical dimensions even for refresh-rate-only switches.
+    // Match the limited, rotated buffer size used at startup before recreating EGL.
+    const auto limitedSize = limitSurfaceSize(newWidth, newHeight);
+    newWidth = limitedSize.width;
+    newHeight = limitedSize.height;
+    const auto orientation = parseOrientationProperty();
+    if (orientation == ui::ROTATION_90 || orientation == ui::ROTATION_270) {
+        std::swap(newWidth, newHeight);
+    }
     if (newWidth == display.width && newHeight == display.height) {
         return;
     }
@@ -627,9 +636,8 @@ void BootAnimation::resizeSurface(int newWidth, int newHeight, Display& display)
     eglMakeCurrent(mEgl, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglDestroySurface(mEgl, display.eglSurface);
 
-    const auto limitedSize = limitSurfaceSize(newWidth, newHeight);
-    display.width = limitedSize.width;
-    display.height = limitedSize.height;
+    display.width = newWidth;
+    display.height = newHeight;
 
     display.surfaceControl->updateDefaultBufferSize(display.width, display.height);
     EGLConfig config = getEglConfig(mEgl);
