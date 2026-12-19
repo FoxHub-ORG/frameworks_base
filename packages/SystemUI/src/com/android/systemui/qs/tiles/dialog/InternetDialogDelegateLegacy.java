@@ -301,7 +301,7 @@ public class InternetDialogDelegateLegacy implements
     @Override
     public int getWidth(SystemUIDialog dialog) {
         android.util.DisplayMetrics dm = dialog.getContext().getResources().getDisplayMetrics();
-        int compactPx = Math.round(340f * dm.density);
+        int compactPx = Math.round((dialog.usesTabletColorOsShade() ? 372f : 340f) * dm.density);
         int maxPx = Math.max(1, dm.widthPixels - Math.round(32f * dm.density));
         return Math.min(compactPx, maxPx);
     }

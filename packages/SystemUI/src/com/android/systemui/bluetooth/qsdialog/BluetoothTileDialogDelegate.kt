@@ -66,7 +66,7 @@ constructor(
 
     override fun getWidth(dialog: SystemUIDialog): Int {
         val dm = dialog.context.resources.displayMetrics
-        val compactPx = (340f * dm.density).toInt()
+        val compactPx = ((if (dialog.usesTabletColorOsShade()) 372f else 340f) * dm.density).toInt()
         val maxPx = (dm.widthPixels - (32f * dm.density).toInt()).coerceAtLeast(1)
         return minOf(compactPx, maxPx)
     }

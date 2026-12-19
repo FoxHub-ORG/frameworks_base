@@ -23,6 +23,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.Drawable;
@@ -318,18 +319,6 @@ public class SystemUIDialog extends AlertDialog {
         mLastConfigurationHeightDp = config.screenHeightDp;
         final Window window = getWindow();
         updateWindowSize(window);
-        if (isColorOSQsPanelStyle(getContext())
-                && mBlurInteractor != null
-                && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
-            int blurRadius = getContext().getResources().getDimensionPixelSize(
-                    R.dimen.max_window_blur_radius);
-            if (blurRadius > 0) {
-                window.setBackgroundBlurRadius(Math.min(blurRadius, 48));
-                window.setDimAmount(0.32f);
-                applyGlassDialogBackground(window);
-            }
-        }
-
         for (int i = 0; i < mOnCreateRunnables.size(); i++) {
             mOnCreateRunnables.get(i).run();
         }
@@ -346,18 +335,32 @@ public class SystemUIDialog extends AlertDialog {
         );
     }
 
-    private void clearBlurImmediately() {
+    private boolean mAppliedGlass;
+    private float mOriginalDim;
+
+    private void applyDialogGlass() {
         final Window window = getWindow();
-        if (window != null) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
-            WindowManager.LayoutParams attrs = window.getAttributes();
-            if (attrs != null) {
-                attrs.setBlurBehindRadius(0);
-                window.setAttributes(attrs);
+        if (isColorOSQsPanelStyle(getContext())
+                && mBlurInteractor != null
+                && mBlurInteractor.isBlurCurrentlySupported().getValue()) {
+            int blurRadius = getContext().getResources().getDimensionPixelSize(
+                    R.dimen.max_window_blur_radius);
+            if (blurRadius > 0) {
+                final boolean tablet = usesTabletColorOsShade();
+                mOriginalDim = window.getAttributes().dimAmount;
+                mAppliedGlass = true;
+                window.setBackgroundBlurRadius(Math.min(blurRadius, tablet ? 64 : 48));
+                window.setDimAmount(tablet ? 0.26f : 0.32f);
+                applyGlassDialogBackground(window);
             }
-            window.setBackgroundBlurRadius(0);
-            window.setDimAmount(0f);
         }
+    }
+
+    private void clearBlurImmediately() {
+        if (!mAppliedGlass) return;
+        getWindow().setBackgroundBlurRadius(0);
+        getWindow().setDimAmount(mOriginalDim);
+        mAppliedGlass = false;
     }
 
     /**
@@ -426,6 +429,7 @@ public class SystemUIDialog extends AlertDialog {
     @Override
     protected final void onStart() {
         super.onStart();
+        applyDialogGlass();
 
         if (mDismissReceiver != null) {
             mDismissReceiver.register();
@@ -770,6 +774,17 @@ public class SystemUIDialog extends AlertDialog {
                 UserHandle.USER_CURRENT) == 2;
     }
 
+    public boolean usesTabletColorOsShade() {
+        final Context context = getContext();
+        final Resources res = context.getResources();
+        return res.getConfiguration().smallestScreenWidthDp >= 600
+                && isColorOSQsPanelStyle(context)
+                && Settings.System.getIntForUser(context.getContentResolver(),
+                        Settings.System.QS_DUAL_SHADE,
+                        res.getBoolean(R.bool.config_use_dual_shade_by_default) ? 1 : 0,
+                        UserHandle.USER_CURRENT) != 0;
+    }
+
     private void applyGlassDialogBackground(@NonNull Window window) {
         final View viewWithBackground = getViewWithBackground(this);
         if (viewWithBackground == null) {
@@ -781,8 +796,15 @@ public class SystemUIDialog extends AlertDialog {
         final float density = context.getResources().getDisplayMetrics().density;
         final GradientDrawable glassBg = new GradientDrawable();
         glassBg.setShape(GradientDrawable.RECTANGLE);
-        glassBg.setCornerRadius(28f * density);
+        final boolean tablet = usesTabletColorOsShade();
+        glassBg.setCornerRadius((tablet ? 34f : 28f) * density);
         glassBg.setColor(isNight ? Color.argb(222, 28, 32, 40) : Color.argb(232, 244, 246, 250));
+        if (tablet) {
+            glassBg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            glassBg.setColors(isNight
+                    ? new int[] {0xD5313742, 0xDF181B23}
+                    : new int[] {0xEDFFFFFF, 0xDDE8EFF9});
+        }
         glassBg.setStroke(Math.max(1, Math.round(1f * density)),
                 isNight ? Color.argb(72, 255, 255, 255) : Color.argb(130, 255, 255, 255));
         viewWithBackground.setBackground(glassBg);
