@@ -292,6 +292,11 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
     };
 
     private void requestSystemUiRestart() {
+        // The replacement process will read the latest settings on startup. Don't
+        // queue another kill while its predecessor is shutting down.
+        if (mSysUiRestartInFlight || mBar == null) {
+            return;
+        }
         mSysUiRestartPending = true;
         scheduleSystemUiRestart();
     }
@@ -327,15 +332,14 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
         mSysUiRestartInFlight = true;
         mHandler.postDelayed(mSysUiRestartTimeout, SYSUI_RESTART_TIMEOUT_MS);
 
-        if (!killSystemUiProcess()) {
-            askSystemUiToRestart(bar);
-            return;
-        }
+        // Target the registered instance first. A process-name kill can race with
+        // a restart and hit the replacement before it registers its status bar.
         final IBinder binder = bar.asBinder();
+        askSystemUiToRestart(bar);
         mHandler.postDelayed(() -> {
             if (mSysUiRestartInFlight && mBar == bar && binder.isBinderAlive()) {
-                Slog.w(TAG, "SystemUI survived the kill, asking it to restart itself");
-                askSystemUiToRestart(bar);
+                Slog.w(TAG, "SystemUI did not handle restart, falling back to AMS");
+                killSystemUiProcess();
             }
         }, SYSUI_KILL_FALLBACK_MS);
     }
@@ -380,6 +384,8 @@ public class StatusBarManagerService extends IStatusBarService.Stub implements D
     }
 
     private void onStatusBarRegisteredForRestart(int uid) {
+        // A fresh registration also satisfies a deferred request.
+        mSysUiRestartPending = false;
         mSysUiUid = uid;
         mSysUiRegisteredUptime = SystemClock.uptimeMillis();
         if (mSysUiRestartInFlight) {
