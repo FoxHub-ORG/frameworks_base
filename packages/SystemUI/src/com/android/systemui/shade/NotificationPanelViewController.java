@@ -978,19 +978,18 @@ public final class NotificationPanelViewController implements
     private void updateColorOsNotificationHeader() {
         if (mColorOSNotifHeader == null) return;
         boolean dual = mDualShadeController.isActive();
-        boolean show = mQsController.isColorOsPanel() && (dual || mQsController.isTabletColorOs())
+        boolean show = dual && mQsController.isColorOsPanel()
                 && !isFullyCollapsed() && mBarState == SHADE && !mQsController.isCustomizing();
         if (!show) {
             mColorOSNotifHeader.setVisibility(View.GONE);
             return;
         }
-        float progress = dual ? mDualShadeController.getProgress()
-                : mSplitShadeEnabled ? 0f : mQsController.computeExpansionFraction();
+        float progress = mDualShadeController.getProgress();
         float alpha = 1f - LunarisQsMotion.panelSwipeAlpha(progress);
         mColorOSNotifHeader.setVisibility(alpha > 0f ? View.VISIBLE : View.GONE);
         if (alpha > 0f) {
-            mColorOSNotifHeader.setTranslationX(dual
-                    ? (mView.isLayoutRtl() ? 1f : -1f) * progress * mView.getWidth() : 0f);
+            mColorOSNotifHeader.setTranslationX(
+                    (mView.isLayoutRtl() ? 1f : -1f) * progress * mView.getWidth());
             mColorOSNotifHeader.setAlpha(alpha * Math.min(1f, mExpandedFraction * 3f));
         }
     }
@@ -1363,9 +1362,7 @@ public final class NotificationPanelViewController implements
             updateClockAppearance();
         }
         if (!onKeyguard) {
-            if (mQsController.isTabletColorOs() && mBarState == SHADE) {
-                stackScrollerPadding = mQsController.getDualShadeNotificationsTop();
-            } else if (mSplitShadeEnabled || (mQsController.getSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE)) {
+            if (mSplitShadeEnabled || (mQsController.getSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE)) {
                 // Quick settings are not on the top of the notifications
                 // when in split shade mode, so we should not add a padding for them
                 stackScrollerPadding = 0;

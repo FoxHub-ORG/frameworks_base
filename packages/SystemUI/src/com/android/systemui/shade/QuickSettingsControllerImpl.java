@@ -623,12 +623,12 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         mColorOsHeaderUpdate = update;
     }
 
-    boolean isTabletColorOs() {
-        return isColorOsPanel() && mResources.getConfiguration().smallestScreenWidthDp >= 600;
+    private boolean usesColorOsNotifications() {
+        return mDualShade.isActive() && isColorOsPanel();
     }
 
     int getDualShadeNotificationsTop() {
-        if (isTabletColorOs()) {
+        if (usesColorOsNotifications() && mResources.getConfiguration().smallestScreenWidthDp >= 600) {
             float scale = Math.max(1f, mResources.getConfiguration().fontScale);
             return Math.round(mQuickQsHeaderHeight
                     + (148f + 80f * (scale - 1f)) * mResources.getDisplayMetrics().density);
@@ -1623,8 +1623,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             radius = (int) MathUtils.lerp(screenCornerRadius, mScrimCornerRadius,
                     Math.min(top / (float) mScrimCornerRadius, 1f));
 
-            float bottomRadius = (mSplitShadeEnabled || isColorOsPanel())
-                    ? (isColorOsPanel() ? radius : screenCornerRadius) : 0;
+            float bottomRadius = usesColorOsNotifications() ? radius
+                    : (mSplitShadeEnabled ? screenCornerRadius : 0);
             if (!getExpanded()) {
                 bottomRadius = calculateBottomCornerRadius(bottomRadius);
             }
@@ -1672,7 +1672,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         // Increase the height of the notifications scrim when not in split shade
         // (e.g. portrait tablet) so the rounded corners are not visible at the bottom,
         // in this case they are rendered off-screen
-        final boolean colorOsPanel = isColorOsPanel();
+        final boolean colorOsPanel = usesColorOsNotifications();
         final int colorOsBottomLift = colorOsPanel
                 ? Math.round(104f * mPanelView.getResources().getDisplayMetrics().density) : 0;
         final int notificationsScrimBottom = mSplitShadeEnabled
@@ -1767,12 +1767,6 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         SceneContainerFlag.assertInLegacyMode();
         float topPadding;
         boolean keyguardShowing = mBarState == KEYGUARD;
-        if (isTabletColorOs() && mBarState == StatusBarState.SHADE) {
-            int header = getDualShadeNotificationsTop();
-            if (mSplitShadeEnabled || mDualShade.isActive()) return header;
-            return Math.max(header, mQsFrameTranslateController.getNotificationsTopPadding(
-                    mExpansionHeight, mNotificationStackScrollLayoutController));
-        }
         if (isQsSplitShadeEnabledLegacy() && mBarState == StatusBarState.SHADE) {
             return mQuickQsHeaderHeight + (10 * mResources.getDisplayMetrics().density);
         }

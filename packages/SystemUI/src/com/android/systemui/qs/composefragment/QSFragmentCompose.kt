@@ -928,8 +928,8 @@ constructor(
         val qsExtraPadding = dimensionResource(R.dimen.qs_panel_padding_top)
         val config = LocalConfiguration.current
         val tabletColorOS = LocalColorOSQsStyle.current && config.smallestScreenWidthDp >= 600
-        val topSpace = if (tabletColorOS) 4.dp else qsExtraPadding
-        val controlHeader = if (tabletColorOS) 72.dp else maxOf(qsExtraPadding, 57.dp)
+        val topSpace = if (tabletColorOS) 0.dp else qsExtraPadding
+        val controlHeader = if (tabletColorOS) 48.dp else maxOf(qsExtraPadding, 57.dp)
         Column(
             modifier =
                 modifier.collapseExpandSemanticAction(
@@ -1076,21 +1076,23 @@ constructor(
                                     }
                                 val colorOSModifier =
                                     if (tabletColorOS) {
-                                        // The reference rail occupies about 22% of the landscape
-                                        // display. Bound the size for narrow and desktop windows.
                                         val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-                                        val rail = if (landscape) {
-                                            (config.screenWidthDp * 0.225f).dp.coerceIn(284.dp, 368.dp)
-                                        } else {
-                                            (config.screenWidthDp * 0.40f).dp.coerceIn(284.dp, 348.dp)
+                                        val rail = when {
+                                            !dualShadeLayout && landscape ->
+                                                (config.screenWidthDp * 0.29f).dp.coerceIn(320.dp, 392.dp)
+                                            !dualShadeLayout ->
+                                                (config.screenWidthDp * 0.46f).dp.coerceIn(304.dp, 368.dp)
+                                            landscape ->
+                                                (config.screenWidthDp * 0.225f).dp.coerceIn(284.dp, 368.dp)
+                                            else ->
+                                                (config.screenWidthDp * 0.40f).dp.coerceIn(284.dp, 348.dp)
                                         }
                                         Modifier.fillMaxWidth()
                                             .wrapContentWidth(
-                                                if (!dualShadeLayout && viewModel.isInSplitShade) Alignment.CenterHorizontally
-                                                else Alignment.End
+                                                if (dualShadeLayout) Alignment.End
+                                                else Alignment.CenterHorizontally
                                             )
-                                            .widthIn(max = rail + 16.dp)
-                                            .padding(horizontal = 8.dp)
+                                            .widthIn(max = rail)
                                     } else {
                                         Modifier.padding(horizontal = 23.dp)
                                     }

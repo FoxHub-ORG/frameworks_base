@@ -37,6 +37,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.widget.TextView;
 import android.view.WindowInsets.Type;
 import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
@@ -349,8 +350,8 @@ public class SystemUIDialog extends AlertDialog {
                 final boolean tablet = usesTabletColorOsShade();
                 mOriginalDim = window.getAttributes().dimAmount;
                 mAppliedGlass = true;
-                window.setBackgroundBlurRadius(Math.min(blurRadius, tablet ? 64 : 48));
-                window.setDimAmount(tablet ? 0.26f : 0.32f);
+                window.setBackgroundBlurRadius(Math.min(blurRadius, mTabletConnectivityDialog ? 88 : (tablet ? 64 : 48)));
+                window.setDimAmount(mTabletConnectivityDialog ? 0.18f : (tablet ? 0.26f : 0.32f));
                 applyGlassDialogBackground(window);
             }
         }
@@ -774,15 +775,32 @@ public class SystemUIDialog extends AlertDialog {
                 UserHandle.USER_CURRENT) == 2;
     }
 
+    private boolean mTabletConnectivityDialog;
+
     public boolean usesTabletColorOsShade() {
         final Context context = getContext();
-        final Resources res = context.getResources();
-        return res.getConfiguration().smallestScreenWidthDp >= 600
-                && isColorOSQsPanelStyle(context)
-                && Settings.System.getIntForUser(context.getContentResolver(),
-                        Settings.System.QS_DUAL_SHADE,
-                        res.getBoolean(R.bool.config_use_dual_shade_by_default) ? 1 : 0,
-                        UserHandle.USER_CURRENT) != 0;
+        return context.getResources().getConfiguration().smallestScreenWidthDp >= 600
+                && isColorOSQsPanelStyle(context);
+    }
+
+    /** Keep the Wi-Fi and Bluetooth panels aligned in both tablet shade layouts. */
+    public int getConnectivityDialogWidth() {
+        final Resources res = getContext().getResources();
+        final float density = res.getDisplayMetrics().density;
+        final int width = res.getDisplayMetrics().widthPixels;
+        final int target = usesTabletColorOsShade()
+                ? Math.round(Math.max(360f * density, Math.min(412f * density, width * 0.34f)))
+                : Math.round(340f * density);
+        return Math.min(target, Math.max(1, width - Math.round(32f * density)));
+    }
+
+    public void styleConnectivityDialog(TextView title, TextView subtitle) {
+        mTabletConnectivityDialog = usesTabletColorOsShade();
+        if (!mTabletConnectivityDialog) return;
+        title.setTextSize(22f);
+        title.setTypeface(android.graphics.Typeface.create(title.getTypeface(), 600, false));
+        subtitle.setTextSize(13f);
+        subtitle.setAlpha(0.85f);
     }
 
     private void applyGlassDialogBackground(@NonNull Window window) {
@@ -804,6 +822,12 @@ public class SystemUIDialog extends AlertDialog {
             glassBg.setColors(isNight
                     ? new int[] {0xD5313742, 0xDF181B23}
                     : new int[] {0xEDFFFFFF, 0xDDE8EFF9});
+        }
+        if (mTabletConnectivityDialog) {
+            glassBg.setCornerRadius(36f * density);
+            glassBg.setColors(isNight
+                    ? new int[] {0xB7444857, 0xC1252834, 0xC91B1D28}
+                    : new int[] {0xDAFFFFFF, 0xCDECF1FB, 0xD5DFE7F5});
         }
         glassBg.setStroke(Math.max(1, Math.round(1f * density)),
                 isNight ? Color.argb(72, 255, 255, 255) : Color.argb(130, 255, 255, 255));

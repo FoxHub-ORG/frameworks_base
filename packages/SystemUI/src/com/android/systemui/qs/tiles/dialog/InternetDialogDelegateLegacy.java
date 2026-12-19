@@ -300,10 +300,7 @@ public class InternetDialogDelegateLegacy implements
 
     @Override
     public int getWidth(SystemUIDialog dialog) {
-        android.util.DisplayMetrics dm = dialog.getContext().getResources().getDisplayMetrics();
-        int compactPx = Math.round((dialog.usesTabletColorOsShade() ? 372f : 340f) * dm.density);
-        int maxPx = Math.max(1, dm.widthPixels - Math.round(32f * dm.density));
-        return Math.min(compactPx, maxPx);
+        return dialog.getConnectivityDialogWidth();
     }
 
     @Override
@@ -329,6 +326,7 @@ public class InternetDialogDelegateLegacy implements
                 mLifecycleOwner, (internetContent) -> updateDialogUI(internetContent));
         mInternetDialogTitle = mDialogView.requireViewById(R.id.internet_dialog_title);
         mInternetDialogSubTitle = mDialogView.requireViewById(R.id.internet_dialog_subtitle);
+        dialog.styleConnectivityDialog(mInternetDialogTitle, mInternetDialogSubTitle);
         mDivider = mDialogView.requireViewById(R.id.divider);
         mProgressBar = mDialogView.requireViewById(R.id.wifi_searching_progress);
         mEthernetLayout = mDialogView.requireViewById(R.id.ethernet_layout);
@@ -939,12 +937,14 @@ public class InternetDialogDelegateLegacy implements
             mHasMoreWifiEntries = true;
         }
         mAdapter.setMaxEntriesCount(wifiListMaxCount);
-        final int wifiListMinHeight = mWifiNetworkHeight * wifiListMaxCount;
+        final boolean compact = mDialog != null && mDialog.usesTabletColorOsShade();
+        final int wifiListMinHeight = compact ? 0 : mWifiNetworkHeight * wifiListMaxCount;
         if (mWifiRecyclerView.getMinimumHeight() != wifiListMinHeight) {
             mWifiRecyclerView.setMinimumHeight(wifiListMinHeight);
         }
         mWifiRecyclerView.setVisibility(View.VISIBLE);
-        mSeeAllLayout.setVisibility(mHasMoreWifiEntries ? View.VISIBLE : View.INVISIBLE);
+        mSeeAllLayout.setVisibility(mHasMoreWifiEntries ? View.VISIBLE
+                : (compact ? View.GONE : View.INVISIBLE));
     }
 
     @VisibleForTesting

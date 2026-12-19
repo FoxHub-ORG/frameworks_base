@@ -237,9 +237,9 @@ internal fun colorOSFit(
                 ColorOSGridHeadroom +
                 labelHeight * rows +
                 iconRowGap * (rows - 1) +
-                (if (maxRows == 4) 18.dp else ColorOSGridFooterHeight)
+                ColorOSGridFooterHeight
         val tileSize = (availableHeight - fixed) / (4 + rows)
-        if (tileSize >= (if (maxRows == 4) 48.dp else ColorOSMinTileSize)) {
+        if (tileSize >= (if (maxRows == ColorOSMinGridRows) 48.dp else ColorOSMinTileSize)) {
             return ColorOSFit(minOf(columnSize, tileSize), rows, fits = true)
         }
     }
@@ -328,7 +328,9 @@ internal fun ContentScope.ColorOSQuickSettingsLayout(
         val labelsHidden = rememberQSTileLabelHide()
         val labelHeight = if (labelsHidden) 0.dp else CommonTileDefaults.ClassicLabelHeight
         val iconRowGap = colorOSIconRowGap(labelsHidden)
-        val maxRows = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) 4 else ColorOSGridRows
+        val maxRows = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) {
+            ColorOSMinGridRows
+        } else ColorOSGridRows
         val fit =
             remember(columnSize, availableHeight, labelHeight, iconRowGap, maxRows) {
                 colorOSFit(columnSize, availableHeight, labelHeight, iconRowGap, maxRows)
@@ -592,8 +594,10 @@ private fun ColorOSMyDevices(
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(percent = 50)
-    val bubble = height * ColorOSRingerBubbleRatio
-    val inset = (height - bubble) / 2
+    // Reserve the width of the label before sizing the decorative device icon.
+    val bubble = minOf(height * ColorOSRingerBubbleRatio, 34.dp)
+    val inset = minOf((height - bubble) / 2, 7.dp)
+    val showHint = with(LocalDensity.current) { 34.sp.toDp() + 8.dp <= height }
     Row(
         modifier =
             modifier
@@ -631,18 +635,23 @@ private fun ColorOSMyDevices(
             Text(
                 text = stringResource(R.string.qs_coloros_my_devices),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(R.string.qs_coloros_my_devices_hint),
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.bodySmall,
+                softWrap = false,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (showHint) {
+                Text(
+                    text = stringResource(R.string.qs_coloros_my_devices_hint),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

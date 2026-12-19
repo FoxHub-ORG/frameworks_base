@@ -128,7 +128,7 @@ class ColorOSDualShadeNotifHeader(
 
         clockView =
             TextView(context).apply {
-                textSize = if (tablet) 39f else 36f
+                textSize = if (tablet) 34f else 36f
                 if (tablet) letterSpacing = -0.035f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 includeFontPadding = false
@@ -202,7 +202,7 @@ class ColorOSDualShadeNotifHeader(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply {
-                        topMargin = dp(if (tablet) 14 else 18)
+                        topMargin = dp(if (tablet) 10 else 18)
                         bottomMargin = dp(4)
                     }
             }
@@ -211,7 +211,7 @@ class ColorOSDualShadeNotifHeader(
         sectionTitle =
             TextView(context).apply {
                 text = context.getString(R.string.notification_section_header_alerting)
-                textSize = if (tablet) 24f else 20f
+                textSize = if (tablet) 21f else 20f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 layoutParams =
@@ -245,7 +245,7 @@ class ColorOSDualShadeNotifHeader(
             visibility = GONE
             setOnClickListener { onClearAllClick() }
         }
-        addView(bottomClear, LayoutParams(dp(96), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        addView(bottomClear, LayoutParams(dp(48), dp(48), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         updateLayoutDimensions()
     }

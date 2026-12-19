@@ -64,12 +64,7 @@ constructor(
         return systemuiDialogFactory.create(this, shadeDialogContextInteractor.context)
     }
 
-    override fun getWidth(dialog: SystemUIDialog): Int {
-        val dm = dialog.context.resources.displayMetrics
-        val compactPx = ((if (dialog.usesTabletColorOsShade()) 372f else 340f) * dm.density).toInt()
-        val maxPx = (dm.widthPixels - (32f * dm.density).toInt()).coerceAtLeast(1)
-        return minOf(compactPx, maxPx)
-    }
+    override fun getWidth(dialog: SystemUIDialog): Int = dialog.getConnectivityDialogWidth()
 
     override fun onCreate(dialog: SystemUIDialog, savedInstanceState: Bundle?) {
         SystemUIDialog.registerDismissListener(dialog, dismissListener)
@@ -79,6 +74,10 @@ constructor(
         LayoutInflater.from(context).inflate(R.layout.bluetooth_tile_dialog, null).apply {
             accessibilityPaneTitle = context.getText(R.string.accessibility_desc_quick_settings)
             dialog.setContentView(this)
+            dialog.styleConnectivityDialog(
+                requireViewById(R.id.bluetooth_tile_dialog_title),
+                requireViewById(R.id.bluetooth_tile_dialog_subtitle),
+            )
         }
 
         contentManager =
