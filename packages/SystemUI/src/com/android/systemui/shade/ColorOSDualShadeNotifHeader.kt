@@ -47,7 +47,8 @@ class ColorOSDualShadeNotifHeader(
     private val onClearAllClick: () -> Unit,
 ) : FrameLayout(context) {
 
-    private val density = resources.displayMetrics.density
+    private val density get() = resources.displayMetrics.density
+    private val tablet = resources.configuration.smallestScreenWidthDp >= 600
     private val columnContainer: LinearLayout
     private val dateView: TextView
     private val clockView: TextView
@@ -118,7 +119,8 @@ class ColorOSDualShadeNotifHeader(
 
         clockView =
             TextView(context).apply {
-                textSize = 36f
+                textSize = if (tablet) 38f else 36f
+                if (tablet) letterSpacing = -0.035f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 includeFontPadding = false
                 setPadding(0, dp(2), 0, 0)
@@ -138,7 +140,7 @@ class ColorOSDualShadeNotifHeader(
         topRow.addView(rightCol)
 
         bellButton =
-            createGlassCircleButton(R.drawable.ic_notification_bell, dp(36), dp(18)).apply {
+            createGlassCircleButton(R.drawable.ic_notification_bell, dp(if (tablet) 48 else 36), dp(if (tablet) 22 else 18)).apply {
                 contentDescription = context.getString(R.string.notification_settings_button_description)
                 setOnClickListener { onNotificationSettingsClick() }
             }
@@ -154,7 +156,22 @@ class ColorOSDualShadeNotifHeader(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply { topMargin = dp(8) }
             }
-        rightCol.addView(statusRow)
+        if (tablet) {
+            statusRow.setPaddingRelative(dp(10), dp(4), dp(10), dp(4))
+            statusRow.background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.argb(40, 255, 255, 255))
+                setStroke(dp(1), Color.argb(56, 255, 255, 255))
+            }
+            rightCol.orientation = LinearLayout.HORIZONTAL
+            rightCol.gravity = Gravity.CENTER_VERTICAL
+            rightCol.addView(statusRow, 0, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = dp(12) })
+        } else {
+            rightCol.addView(statusRow)
+        }
 
         bluetoothIcon =
             ImageView(context).apply {
@@ -191,7 +208,7 @@ class ColorOSDualShadeNotifHeader(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     ).apply {
-                        topMargin = dp(18)
+                        topMargin = dp(if (tablet) 6 else 18)
                         bottomMargin = dp(4)
                     }
             }
@@ -199,7 +216,7 @@ class ColorOSDualShadeNotifHeader(
 
         sectionTitle =
             TextView(context).apply {
-                text = "Notifications"
+                text = context.getString(R.string.notification_section_header_alerting)
                 textSize = 20f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -209,16 +226,13 @@ class ColorOSDualShadeNotifHeader(
         sectionRow.addView(sectionTitle)
 
         clearAllButton =
-            createGlassCircleButton(R.drawable.ic_close, dp(30), dp(16)).apply {
+            createGlassCircleButton(R.drawable.ic_close, dp(if (tablet) 48 else 30), dp(if (tablet) 20 else 16)).apply {
                 contentDescription = context.getString(R.string.accessibility_clear_all)
                 setOnClickListener { onClearAllClick() }
             }
         sectionRow.addView(clearAllButton)
 
         updateLayoutDimensions()
-        updateTimeAndDate()
-        updateConnectivity()
-        updateBattery(null)
     }
 
     private fun createGlassCircleButton(iconRes: Int, sizePx: Int, iconSizePx: Int): ImageButton {
@@ -255,7 +269,7 @@ class ColorOSDualShadeNotifHeader(
     }
 
     fun updateTopInset(topInsetPx: Int) {
-        setPadding(0, topInsetPx + dp(12), 0, 0)
+        setPadding(0, topInsetPx + dp(if (tablet) 6 else 12), 0, 0)
     }
 
     override fun onAttachedToWindow() {

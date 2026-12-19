@@ -1074,12 +1074,15 @@ constructor(
                                     LocalConfiguration.current.orientation ==
                                         Configuration.ORIENTATION_LANDSCAPE
                                 val colorOSModifier =
-                                    if (isTablet) {
+                                    if (isTablet && dualShadeLayout) {
                                         Modifier.fillMaxWidth()
-                                            .wrapContentWidth(
-                                                if (isLandscape && dualShadeLayout) Alignment.End
-                                                else Alignment.CenterHorizontally
-                                            )
+                                            .wrapContentWidth(Alignment.End)
+                                            .widthIn(max = if (isLandscape) 388.dp else 356.dp)
+                                            .padding(start = 16.dp, end = 12.dp)
+                                            .offset(y = (-8).dp)
+                                    } else if (isTablet) {
+                                        Modifier.fillMaxWidth()
+                                            .wrapContentWidth(Alignment.CenterHorizontally)
                                             .widthIn(max = if (isLandscape) 420.dp else 380.dp)
                                             .padding(horizontal = 16.dp)
                                     } else {
