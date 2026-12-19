@@ -66,6 +66,31 @@ class ClockStyle @JvmOverloads constructor(
 
     private var lastUpdateTimeMillis = 0L
     private var isDozing = false
+    private var compactMode = false
+    private var compactProgress = 0f
+    private var resizeAnimator: android.animation.ValueAnimator? = null
+
+    fun setCompactMode(compact: Boolean) {
+        if (compactMode == compact) return
+        compactMode = compact
+        resizeAnimator?.cancel()
+        val target = if (compact) 1f else 0f
+        if (!isLaidOut || isDozing || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            compactProgress = target
+            applyClockScale()
+            return
+        }
+        resizeAnimator = android.animation.ValueAnimator.ofFloat(compactProgress, target).apply {
+            duration = if (compact) 200L else 310L
+            interpolator = android.view.animation.PathInterpolator(.2f, 0f, 0f, 1f)
+            addUpdateListener {
+                compactProgress = it.animatedValue as Float
+                applyClockScale()
+            }
+            start()
+        }
+    }
+
     private var callbacksRegistered = false
 
     private var pendingLayoutListener: View.OnLayoutChangeListener? = null
@@ -143,6 +168,9 @@ class ClockStyle @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        resizeAnimator?.cancel()
+        resizeAnimator = null
+        compactProgress = if (compactMode) 1f else 0f
         super.onDetachedFromWindow()
         if (!callbacksRegistered) return
 
@@ -165,8 +193,12 @@ class ClockStyle @JvmOverloads constructor(
         val view = currentClockView
         if (view != null && clockStyle != 0) {
             val scale = getCurrentScale()
-            val scaledHeight = (measuredHeight * scale).toInt()
-            setMeasuredDimension(measuredWidth, scaledHeight)
+            // The top margin stays outside the transformed clock. Keep the notification
+            // barrier below the visible digits throughout both transition directions.
+            val fixed = (measuredHeight - view.measuredHeight).coerceAtLeast(0)
+            val gap = (12 * resources.displayMetrics.density * compactProgress).toInt()
+            val height = fixed + kotlin.math.ceil(view.measuredHeight * scale).toInt() + gap
+            setMeasuredDimension(measuredWidth, resolveSize(height, heightMeasureSpec))
         }
     }
 
@@ -491,8 +523,11 @@ class ClockStyle @JvmOverloads constructor(
         }
     }
 
-    private fun getScaleFactor(): Float =
-        clockSizeScale.coerceIn(MIN_CLOCK_SIZE, MAX_CLOCK_SIZE) / 100f
+    private fun getScaleFactor(): Float {
+        val preferred = clockSizeScale.coerceIn(MIN_CLOCK_SIZE, MAX_CLOCK_SIZE) / 100f
+        val compact = minOf(preferred, if (resources.configuration.screenHeightDp < 700) .62f else .76f)
+        return preferred + (compact - preferred) * compactProgress
+    }
 
     private fun getCurrentScale(): Float =
         if (isDozing) AOD_SCALE_DOWN else getScaleFactor()

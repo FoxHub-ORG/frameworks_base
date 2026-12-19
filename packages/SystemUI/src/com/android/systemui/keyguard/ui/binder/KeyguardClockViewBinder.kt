@@ -121,6 +121,11 @@ object KeyguardClockViewBinder {
                                 0,
                                 UserHandle.USER_CURRENT
                             ) != 0
+                            if (isCustomClockEnabled) {
+                                keyguardRootView.findViewById<com.android.systemui.clocks.ClockStyle>(
+                                    com.android.systemui.res.R.id.clock_ls
+                                )?.setCompactMode(clockSize == ClockSize.SMALL)
+                            }
                             updateBurnInLayer(keyguardRootView, viewModel, clockSize, isCustomClockEnabled)
                             blueprintInteractor.refreshBlueprint(Type.ClockSize)
                         }
