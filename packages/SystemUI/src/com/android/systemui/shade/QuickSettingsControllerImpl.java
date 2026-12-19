@@ -152,6 +152,8 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
 
     private static final String STATUS_BAR_QUICK_QS_PULLDOWN =
             "lineagesystem:" + LineageSettings.System.STATUS_BAR_QUICK_QS_PULLDOWN;
+    private static final String QS_PANEL_STYLE_SETTING = "system:" + Settings.System.QS_PANEL_STYLE;
+    private boolean mColorOsPanel;
     private static final String QS_SPLIT_SHADE_SETTING =
             "system:" + Settings.System.QS_SPLIT_SHADE;
     private static final String NOTIFICATION_ROW_TRANSPARENCY =
@@ -428,6 +430,11 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         SceneContainerFlag.assertInLegacyMode();
         mPanelViewControllerLazy = panelViewControllerLazy;
         mPanelView = panelView;
+        mColorOsPanel = Settings.System.getIntForUser(
+                panelView.getContext().getContentResolver(),
+                Settings.System.QS_PANEL_STYLE,
+                2,
+                UserHandle.USER_CURRENT) == 2;
         mLargeScreenHeaderHelperLazy = largeScreenHeaderHelperLazy;
         mQsFrame = mPanelView.findViewById(R.id.qs_frame);
         mKeyguardStatusBar = mPanelView.findViewById(R.id.keyguard_header);
@@ -628,11 +635,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
     }
 
     boolean isColorOsPanel() {
-        return Settings.System.getIntForUser(
-                mPanelView.getContext().getContentResolver(),
-                Settings.System.QS_PANEL_STYLE,
-                2,
-                UserHandle.USER_CURRENT) == 2;
+        return mColorOsPanel;
     }
 
     private int getDualShadeHeaderExtra() {
@@ -2660,6 +2663,7 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
             mNotificationStackScrollLayoutController.setQsHeaderBoundsProvider(provider);
             mQs.setScrollListener(mQsScrollListener);
             mTunerService.addTunable(this, STATUS_BAR_QUICK_QS_PULLDOWN);
+            mTunerService.addTunable(this, QS_PANEL_STYLE_SETTING);
             mTunerService.addTunable(this, QS_SPLIT_SHADE_SETTING);
             mTunerService.addTunable(this, NOTIFICATION_ROW_TRANSPARENCY);
             mTunerService.addTunable(this, NOTIFICATION_ROW_TRANSPARENCY_LOCKSCREEN);
@@ -2684,6 +2688,13 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
         public void onTuningChanged(String key, String newValue) {
             if (STATUS_BAR_QUICK_QS_PULLDOWN.equals(key)) {
                 mOneFingerQuickSettingsIntercept = TunerService.parseInteger(newValue, 0);
+            } else if (QS_PANEL_STYLE_SETTING.equals(key)) {
+                boolean colorOs = TunerService.parseInteger(newValue, 2) == 2;
+                if (mColorOsPanel != colorOs) {
+                    mColorOsPanel = colorOs;
+                    updateQsState();
+                    mPanelView.requestLayout();
+                }
             } else if (QS_SPLIT_SHADE_SETTING.equals(key)) {
                 mQsSplitShadeEnabledLegacy = TunerService.parseInteger(newValue, 0) != 0;
                 updateQsSplitShadeState();

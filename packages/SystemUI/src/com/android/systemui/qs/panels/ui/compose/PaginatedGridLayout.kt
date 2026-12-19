@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -103,14 +104,16 @@ constructor(
 
         val pagerState = rememberPagerState(0) { pages.size }
 
-        LaunchedEffect(listening, pagerState) {
-            snapshotFlow { listening() }
+        // A new lambda during recomposition must not send an open pager back to page one.
+        val currentListening by rememberUpdatedState(listening)
+        LaunchedEffect(pagerState) {
+            snapshotFlow { currentListening() }
                 .collect {
                     // Whenever we go from not listening to listening, we should be in the first
                     // page. If we did this when going from listening to not listening, opening
                     // edit mode in second page will cause it to go to first page during the
                     // transition.
-                    if (listening()) {
+                    if (it) {
                         pagerState.scrollToPage(0)
                     }
                 }
@@ -155,7 +158,7 @@ constructor(
                 beyondViewportPageCount = 1,
                 verticalAlignment = Alignment.Top,
             ) {
-                val page = pages[it]
+                val page = pages.getOrNull(it) ?: return@HorizontalPager
 
                 with(delegateGridLayout) {
                     TileGrid(
