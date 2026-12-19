@@ -156,7 +156,7 @@ fun StatusBarDynamicIslandChip(
                 }
                 .clip(chipShape)
                 .background(chipBackgroundColor)
-                .border(width = 1.dp, color = chipOutline, shape = chipShape)
+                .border(width = .75.dp, color = chipOutline, shape = chipShape)
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,

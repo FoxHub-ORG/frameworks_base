@@ -44,32 +44,8 @@ class SplitShadeStateControllerImpl @Inject constructor(
             ),
     )
     override fun shouldUseSplitNotificationShade(resources: Resources): Boolean {
-        val qsSplitShadeEnabled = Settings.System.getIntForUser(
-            context.contentResolver,
-            Settings.System.QS_SPLIT_SHADE,
-            0,
-            android.os.UserHandle.USER_CURRENT
-        ) != 0 && resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
-
-        if (qsSplitShadeEnabled) {
-            return false
-        }
-
-        val dualShadeDefault =
-            if (resources.getBoolean(R.bool.config_use_dual_shade_by_default)) 1 else 0
-        val dualShadeEnabled = Settings.System.getIntForUser(
-            context.contentResolver,
-            Settings.System.QS_DUAL_SHADE,
-            dualShadeDefault,
-            android.os.UserHandle.USER_CURRENT
-        ) != 0
-
-        if (dualShadeEnabled) {
-            return false
-        }
-
-        return (resources.getBoolean(R.bool.config_use_split_notification_shade) ||
-            (featureFlags.isEnabled(Flags.LOCKSCREEN_ENABLE_LANDSCAPE) &&
-                resources.getBoolean(R.bool.force_config_use_split_notification_shade)))
+        // Stock uses one shade. ColorOS routes swipes through DualShadeController.
+        // Neither mode uses the legacy side-by-side tablet shade.
+        return false
     }
 }

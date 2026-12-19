@@ -67,12 +67,7 @@ object ShadeColors {
     @JvmStatic
     fun notificationScrim(context: Context, blurSupported: Boolean): Int {
         return if (blurSupported) {
-            if (isColorOSBlurStyle(context) && Settings.System.getIntForUser(
-                    context.contentResolver,
-                    Settings.System.QS_DUAL_SHADE,
-                    if (context.resources.getBoolean(R.bool.config_use_dual_shade_by_default)) 1 else 0,
-                    UserHandle.USER_CURRENT,
-                ) != 0) {
+            if (isColorOSBlurStyle(context)) {
                 // Leave the wallpaper visible between individual notification cards.
                 if (context.resources.configuration.smallestScreenWidthDp >= 600) {
                     return if (isNightMode(context)) 0x16000000 else 0x18FFFFFF

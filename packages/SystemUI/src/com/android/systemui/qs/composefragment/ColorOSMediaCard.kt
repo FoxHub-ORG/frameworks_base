@@ -74,7 +74,7 @@ class ColorOSMediaSessions : MediaDataManager.Listener {
     /** The session to show: a playing one first, otherwise the latest active one. */
     val current: MediaData?
         get() {
-            val active = entries.values.filter { it.active }
+            val active = entries.values.filter { it.active || it.isPlaying == true }
             return active.lastOrNull { it.isPlaying == true } ?: active.lastOrNull()
         }
 
@@ -88,6 +88,10 @@ class ColorOSMediaSessions : MediaDataManager.Listener {
         // Re-insert so the most recently updated session is last.
         entries.remove(key)
         entries[key] = data
+    }
+
+    override fun onCurrentActiveMediaChanged(key: String?, data: MediaData?) {
+        if (key != null && data != null) entries[key] = data
     }
 
     override fun onMediaDataRemoved(key: String, userInitiated: Boolean) {
@@ -154,7 +158,15 @@ internal fun ColorOSMediaCard(
                 }
         }
     val buttons = data.semanticActions
+    val controller = remember(data.token) {
+        data.token?.let { android.media.session.MediaController(context, it) }
+    }
     val playing = data.isPlaying == true
+    val transport = controller?.transportControls
+    val playPause = buttons?.playOrPause ?: transport?.let {
+        MediaAction(null, Runnable { if (playing) it.pause() else it.play() },
+            context.getString(if (playing) R.string.controls_media_button_pause else R.string.controls_media_button_play), null)
+    }
     val outputEnabled = data.device?.enabled != false && !data.resumption
     val deviceIcon = rememberDrawableBitmap(data.device?.icon, ColorOSMediaDeviceIconSize)
     val headphones = rememberColorOSHeadphonesOutput()
@@ -310,7 +322,7 @@ internal fun ColorOSMediaCard(
                         iconSize = 22.dp,
                     )
                     ColorOSMediaButton(
-                        action = buttons?.playOrPause,
+                        action = playPause,
                         glyph = playPauseGlyph,
                         iconSize = 26.dp,
                     )

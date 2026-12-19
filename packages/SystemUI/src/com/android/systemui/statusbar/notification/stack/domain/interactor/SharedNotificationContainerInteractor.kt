@@ -100,7 +100,7 @@ constructor(
                     }
                 }
             context.contentResolver.registerContentObserver(
-                Settings.System.getUriFor(Settings.System.QS_DUAL_SHADE),
+                Settings.System.getUriFor(Settings.System.QS_PANEL_STYLE),
                 false,
                 observer,
                 UserHandle.USER_ALL,

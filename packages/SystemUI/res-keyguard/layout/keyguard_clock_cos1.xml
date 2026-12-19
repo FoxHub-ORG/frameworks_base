@@ -45,19 +45,31 @@
             android:visibility="gone" />
 
     </LinearLayout>
-
-    <TextClock
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/Digit4"
-        android:format12Hour="hh:mm"
-        android:format24Hour="HH:mm"
-        android:gravity="center"
-        android:singleLine="true"
-        android:textAlignment="center"
-        android:layout_marginTop="-30dp"
-        android:layout_marginBottom="-20dp"
-        android:textColor="@android:color/white"
-        android:textSize="100dp" />
+        android:orientation="horizontal"
+        android:layoutDirection="ltr"
+        android:gravity="center">
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:format12Hour="h"
+            android:format24Hour="HH"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FFFF404E"
+            android:textSize="88dp" />
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:format12Hour=":mm"
+            android:format24Hour=":mm"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FFFFFFFF"
+            android:textSize="88dp" />
+    </LinearLayout>
+
 
 </LinearLayout>

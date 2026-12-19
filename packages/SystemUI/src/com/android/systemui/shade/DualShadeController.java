@@ -46,7 +46,7 @@ import javax.inject.Inject;
 @SysUISingleton
 public class DualShadeController implements TunerService.Tunable, Dumpable {
 
-    private static final String DUAL_SHADE = "system:" + Settings.System.QS_DUAL_SHADE;
+    private static final String DUAL_SHADE = "system:" + Settings.System.QS_PANEL_STYLE;
     private static final String QS_SWIPE_AREA =
             "system:" + Settings.System.QS_DUAL_SHADE_SWIPE_AREA;
 
@@ -68,7 +68,7 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
         void onActiveChanged(boolean active);
     }
 
-    private final boolean mDefaultEnabled;
+    private static final int COLOR_OS_PANEL = 2;
     private final int mDefaultQsSwipeArea;
     private final int mTouchSlop;
     private final float mMinFlingVelocity;
@@ -93,9 +93,7 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
     @Inject
     public DualShadeController(@ShadeDisplayAware Context context, TunerService tunerService,
             DumpManager dumpManager) {
-        mDefaultEnabled = context.getResources().getBoolean(
-                R.bool.config_use_dual_shade_by_default);
-        mEnabled = mDefaultEnabled;
+        mEnabled = true;
         mDefaultQsSwipeArea = clampSwipeArea(context.getResources().getInteger(
                 R.integer.config_dual_shade_qs_swipe_area));
         mQsSwipeArea = mDefaultQsSwipeArea;
@@ -114,7 +112,7 @@ public class DualShadeController implements TunerService.Tunable, Dumpable {
     public void onTuningChanged(String key, String newValue) {
         if (DUAL_SHADE.equals(key)) {
             boolean wasActive = isActive();
-            mEnabled = TunerService.parseIntegerSwitch(newValue, mDefaultEnabled);
+            mEnabled = TunerService.parseInteger(newValue, COLOR_OS_PANEL) == COLOR_OS_PANEL;
             onActiveMaybeChanged(wasActive);
         } else if (QS_SWIPE_AREA.equals(key)) {
             mQsSwipeArea = clampSwipeArea(TunerService.parseInteger(newValue, mDefaultQsSwipeArea));

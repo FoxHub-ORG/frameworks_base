@@ -79,6 +79,12 @@ public class WallpaperDepthUtils {
             WALLPAPER_DEPTH_OFFSET_X_KEY, WALLPAPER_DEPTH_OFFSET_Y_KEY);
         mLockScreenSubject = new FrameLayout(mContext) {
             @Override
+            protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+                super.onSizeChanged(w, h, oldW, oldH);
+                if (oldW > 0 && oldH > 0 && w > 0 && h > 0) updateDepthWallpaper(true);
+            }
+
+            @Override
             protected void onDetachedFromWindow() {
                 super.onDetachedFromWindow();
                 WallpaperDepthUtils.this.onDetachedFromWindow();
@@ -193,7 +199,9 @@ public class WallpaperDepthUtils {
                 && !mBouncerShowing
                 && !mGlanceableHubShowing
                 && currentState == ScrimState.KEYGUARD
-                && mContext.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
+                && (mContext.getResources().getConfiguration().smallestScreenWidthDp >= 600
+                        || mContext.getResources().getConfiguration().orientation
+                                != Configuration.ORIENTATION_LANDSCAPE)
                 && !MediaViewController.get(mContext).albumArtVisible();
     }
 
@@ -221,19 +229,21 @@ public class WallpaperDepthUtils {
         DisplayMetrics displayMetrics = mContext.getResources().getDisplayMetrics();
         float xOffsetPx = xOffsetDp * displayMetrics.density;
         float yOffsetPx = yOffsetDp * displayMetrics.density;
-        float ratioW = displayBounds.width() / (float) wallpaperBitmap.getWidth();
-        float ratioH = displayBounds.height() / (float) wallpaperBitmap.getHeight();
-        int desiredHeight = Math.round(Math.max(ratioH, ratioW) * wallpaperBitmap.getHeight());
-        int desiredWidth = Math.round(Math.max(ratioH, ratioW) * wallpaperBitmap.getWidth());
-        desiredHeight = Math.max(desiredHeight, 0);
-        desiredWidth = Math.max(desiredWidth, 0);
-        Bitmap scaledWallpaperBitmap = Bitmap.createScaledBitmap(wallpaperBitmap, desiredWidth, desiredHeight, true);
-        int xPixelShift = Math.max((desiredWidth - displayBounds.width()) / 2, 0) - Math.round(xOffsetPx);
-        int yPixelShift = Math.max((desiredHeight - displayBounds.height()) / 2, 0) - Math.round(yOffsetPx);
-        int cropWidth = Math.min(displayBounds.width(), scaledWallpaperBitmap.getWidth() - xPixelShift);
-        int cropHeight = Math.min(displayBounds.height(), scaledWallpaperBitmap.getHeight() - yPixelShift);
-        scaledWallpaperBitmap = Bitmap.createBitmap(scaledWallpaperBitmap, Math.max(xPixelShift, 0), Math.max(yPixelShift, 0), cropWidth, cropHeight);
-        return scaledWallpaperBitmap;
+        // Draw directly into the screen-sized target. A portrait subject on a landscape
+        // tablet otherwise requires a second, much taller intermediate bitmap.
+        int width = Math.max(1, displayBounds.width());
+        int height = Math.max(1, displayBounds.height());
+        float scale = Math.max(width / (float) wallpaperBitmap.getWidth(),
+                height / (float) wallpaperBitmap.getHeight());
+        float left = (width - scale * wallpaperBitmap.getWidth()) / 2f + xOffsetPx;
+        float top = (height - scale * wallpaperBitmap.getHeight()) / 2f + yOffsetPx;
+        Bitmap output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(output);
+        canvas.translate(left, top);
+        canvas.scale(scale, scale);
+        canvas.drawBitmap(wallpaperBitmap, 0, 0,
+                new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        return output;
     }
 
     public void updateDepthWallpaper(boolean forced) {

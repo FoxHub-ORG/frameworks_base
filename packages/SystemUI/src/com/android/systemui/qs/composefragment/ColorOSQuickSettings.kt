@@ -594,6 +594,8 @@ private fun ColorOSMyDevices(
 ) {
     val pressSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(percent = 50)
+    val accessories = currentAccessories()
+    val first = accessories.firstOrNull()
     // Reserve the width of the label before sizing the decorative device icon.
     val bubble = minOf(height * ColorOSRingerBubbleRatio, 34.dp)
     val inset = minOf((height - bubble) / 2, 7.dp)
@@ -625,7 +627,7 @@ private fun ColorOSMyDevices(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_coloros_my_devices),
+                painter = painterResource(first?.icon ?: R.drawable.ic_coloros_my_devices),
                 contentDescription = null,
                 tint = glass.iconOff,
                 modifier = Modifier.size(bubble * 0.6f),
@@ -633,7 +635,8 @@ private fun ColorOSMyDevices(
         }
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(R.string.qs_coloros_my_devices),
+                text = first?.level ?: first?.name?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.qs_coloros_my_devices),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 13.sp,
                 lineHeight = 17.sp,
@@ -643,14 +646,22 @@ private fun ColorOSMyDevices(
                 overflow = TextOverflow.Ellipsis,
             )
             if (showHint) {
-                Text(
-                    text = stringResource(R.string.qs_coloros_my_devices_hint),
+                val second = accessories.getOrNull(1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = spacedBy(4.dp)) {
+                    if (second != null) {
+                        Icon(painterResource(second.icon), second.name, Modifier.size(13.dp),
+                            tint = glass.iconOff)
+                    }
+                    Text(
+                    text = second?.level ?: second?.name ?: first?.name
+                        ?: stringResource(R.string.qs_coloros_my_devices_hint),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
+                    )
+                }
             }
         }
     }

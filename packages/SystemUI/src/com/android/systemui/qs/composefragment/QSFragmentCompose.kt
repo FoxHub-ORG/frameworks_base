@@ -376,7 +376,11 @@ constructor(
                         LocalColorOSQsStyle provides colorOSStyle,
                         LocalLegacyMediaSource provides legacyMediaSource,
                     ) {
-                        ColorOSOverscroll { CollapsableQuickSettingsSTL() }
+                        // Each style has its own initial scene and transition collectors.
+                        // Drop the old scene state without restarting the SystemUI process.
+                        androidx.compose.runtime.key(panelStyle) {
+                            ColorOSOverscroll { CollapsableQuickSettingsSTL() }
+                        }
                     }
                 }
             }
@@ -1097,6 +1101,8 @@ constructor(
                                         Modifier.padding(horizontal = 23.dp)
                                     }
                                 CompositionLocalProvider(
+                                    LocalAccessoriesVisible provides
+                                        (viewModel.isQsVisibleAndAnyShadeExpanded && !viewModel.isEditing),
                                     LocalColorOSSwitchArc provides ColorOSSwitchArc(
                                         progress = { switchArcProgress },
                                         fromQs = { switchArcFromQs },
@@ -1111,9 +1117,7 @@ constructor(
                                         brightnessViewModel =
                                             containerViewModel.brightnessSliderViewModel,
                                         audioVolumeInteractor = audioVolumeInteractor,
-                                        showMedia =
-                                            viewModel.qsMediaVisible &&
-                                                colorOSMediaSessions.current != null,
+                                        showMedia = colorOSMediaSessions.current != null,
                                         mediaHost = { hostModifier ->
                                             if (viewModel.qsMediaVisible) {
                                                 MediaObject(

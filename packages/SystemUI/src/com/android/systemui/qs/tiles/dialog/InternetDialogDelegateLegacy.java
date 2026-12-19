@@ -854,26 +854,7 @@ public class InternetDialogDelegateLegacy implements
     }
 
     private void setHotspotLayout() {
-        if (!mInternetDetailsContentController.isHotspotAvailable()) {
-            mHotspotLayout.setVisibility(View.GONE);
-            return;
-        }
-        mHotspotLayout.setVisibility(View.VISIBLE);
-        mHotspotTitleText.setText(getHotspotTitle());
-        mHotspotSummaryText.setText(getHotspotSummary());
-
-        boolean enabled = mInternetDetailsContentController.isHotspotEnabled();
-        mHotspotIcon.setImageResource(enabled ? R.drawable.ic_internet_hotspot
-                : R.drawable.ic_internet_hotspot_disabled);
-        if (mHotspotToggle.isChecked() != enabled &&
-                !mInternetDetailsContentController.isHotspotTransient()) {
-            mHotspotToggle.setChecked(enabled);
-        }
-
-        boolean dataSaver = mInternetDetailsContentController.isDataSaverEnabled();
-        mHotspotTitleText.setEnabled(!dataSaver);
-        mHotspotSummaryText.setEnabled(!dataSaver);
-        mHotspotToggle.setEnabled(!dataSaver);
+        mHotspotLayout.setVisibility(View.GONE);
     }
 
     @MainThread

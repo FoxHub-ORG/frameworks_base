@@ -22,13 +22,8 @@ const val INFINITY_QS_STYLE_HYPEROS = 2
 const val INFINITY_QS_STYLE_OXYGENOS = 3
 
 fun sanitizeInfinityQsStyle(value: Int): Int {
-    return when (value) {
-        INFINITY_QS_STYLE_STOCK,
-        INFINITY_QS_STYLE_INFINITY_X,
-        INFINITY_QS_STYLE_HYPEROS,
-        INFINITY_QS_STYLE_OXYGENOS -> value
-        else -> INFINITY_QS_STYLE_STOCK
-    }
+    // ColorOS is selected by QsPanelStyle. Retired layouts fall back to stock.
+    return INFINITY_QS_STYLE_STOCK
 }
 
 private object InfinityQsStyleStore {

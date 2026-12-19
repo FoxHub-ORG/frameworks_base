@@ -4045,7 +4045,7 @@ public final class NotificationPanelViewController implements
             mTunerService.addTunable(this, STATUS_BAR_CUSTOM_HEADER);
             mTunerService.addTunable(this, STATUS_BAR_CUSTOM_HEADER_HEIGHT);
             mTunerService.addTunable(this, STATUS_BAR_CUSTOM_HEADER_SHADOW);
-            mTunerService.addTunable(this, "system:" + Settings.System.QS_DUAL_SHADE);
+            mTunerService.addTunable(this, "system:" + Settings.System.QS_PANEL_STYLE);
 
             // Theme might have changed between inflating this view and attaching it to the
             // window, so
@@ -4089,7 +4089,7 @@ public final class NotificationPanelViewController implements
                     mBrightnessControlLockscreen =
                             TunerService.parseIntegerSwitch(newValue, false);
                     break;
-                case "system:" + Settings.System.QS_DUAL_SHADE:
+                case "system:" + Settings.System.QS_PANEL_STYLE:
                     updateResources();
                     break;
                 case STATUS_BAR_CUSTOM_HEADER:

@@ -15,6 +15,6 @@ enum class QsPanelStyle(val value: Int) {
     COLOROS(2);
 
     companion object {
-        fun of(value: Int): QsPanelStyle = entries.firstOrNull { it.value == value } ?: COLOROS
+        fun of(value: Int): QsPanelStyle = if (value == COLOROS.value) COLOROS else DEFAULT
     }
 }

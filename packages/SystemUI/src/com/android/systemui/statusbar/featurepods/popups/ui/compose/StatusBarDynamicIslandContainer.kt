@@ -59,7 +59,7 @@ import com.android.systemui.statusbar.featurepods.popups.ui.model.PopupChipModel
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-/** Phone-only centered dynamic island that pages through active popup chips. */
+/** Adaptive dynamic island that pages through active popup chips. */
 @Composable
 fun StatusBarDynamicIslandContainer(
     chips: List<PopupChipModel.Shown>,
@@ -141,6 +141,16 @@ fun StatusBarDynamicIslandContainer(
         }
     }
 
+    // Keep a clear corridor for the 100dp centered desktop and split-screen handle.
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val tablet = config.smallestScreenWidthDp >= 600
+    val width = if (tablet) customCompactWidth.coerceIn(96, 144) else customCompactWidth
+    val requested = customHorizontalOffsetPercent - 200
+    val offset = if (tablet) {
+        val clearance = 62 + width / 2
+        val limit = (config.screenWidthDp / 2 - width / 2 - 76).coerceAtLeast(clearance)
+        (if (requested < 0) -1 else 1) * abs(requested).coerceIn(clearance, limit)
+    } else requested
     val isIslandVisible = chips.isNotEmpty()
     val isIslandExpanding = isIslandVisible && shownChip == null
 
@@ -157,7 +167,7 @@ fun StatusBarDynamicIslandContainer(
     }
 
     val overallWidth by animateDpAsState(
-        targetValue = if (isIslandExpanding) customCompactWidth.dp else 0.dp,
+        targetValue = if (isIslandExpanding) width.dp else 0.dp,
         animationSpec = overallWidthAnimationSpec,
         label = "overall_island_width"
     )
@@ -215,7 +225,7 @@ fun StatusBarDynamicIslandContainer(
                     .offset(
                         x =
                             cutoutSpec.horizontalOffset +
-                                (customHorizontalOffsetPercent - 200).dp,
+                                offset.dp,
                         y = (customVerticalOffsetPercent - 50).dp,
                     )
                     .width(overallWidth)
@@ -243,7 +253,7 @@ fun StatusBarDynamicIslandContainer(
                             }
                         (slideInHorizontally(
                             animationSpec = tween(220),
-                            initialOffsetX = { fullWidth -> slideDirection * fullWidth / 2 },
+                            initialOffsetX = { fullWidth -> slideDirection * fullWidth / 4 },
                         ) + fadeIn(animationSpec = tween(180))) togetherWith
                             (slideOutHorizontally(
                                 animationSpec = tween(200),
@@ -261,7 +271,7 @@ fun StatusBarDynamicIslandContainer(
                     viewModel = chip,
                     pageCount = chips.size,
                     cutoutSpec = cutoutSpec,
-                    compactWidth = customCompactWidth,
+                    compactWidth = width,
                     modifier =
                         Modifier.pointerInput(chips.size, chip.chipId) {
                             detectHorizontalDragGestures(
@@ -298,7 +308,7 @@ fun StatusBarDynamicIslandContainer(
 }
 
 internal val CollapseWidthSpring = spring<Dp>(
-    dampingRatio = 0.8f,
+    dampingRatio = 1f,
     stiffness = Spring.StiffnessMediumLow
 )
 
@@ -308,11 +318,11 @@ internal val CollapseAlphaSpring = spring<Float>(
 )
 
 internal val ExpandWidthSpring = spring<Dp>(
-    dampingRatio = 0.85f,
-    stiffness = 220f
+    dampingRatio = .94f,
+    stiffness = 380f
 )
 
 internal val ExpandAlphaSpring = spring<Float>(
     dampingRatio = 0.92f,
-    stiffness = 220f
+    stiffness = 380f
 )

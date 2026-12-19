@@ -171,10 +171,9 @@ class AxDynamicBarSettings @Inject constructor(
     }
 
     private fun refresh() {
-        _isEnabled.value =
-            secureSettings.getIntForUser(KEY_ENABLED, 0, UserHandle.USER_CURRENT) == 1
-        _isKeyguardEnabled.value =
-            secureSettings.getIntForUser(KEY_KEYGUARD_ENABLED, 1, UserHandle.USER_CURRENT) == 1
+        // Ignore pre-upgrade Bar preferences to avoid running two overlays.
+        _isEnabled.value = false
+        _isKeyguardEnabled.value = false
         _isLockscreenMediaEnabled.value =
             secureSettings.getIntForUser(KEY_LOCKSCREEN_MEDIA_ENABLED, 0, UserHandle.USER_CURRENT) == 1
         _isLockscreenMediaLyricsEnabled.value =
@@ -186,7 +185,7 @@ class AxDynamicBarSettings @Inject constructor(
         _chipStyle.value =
             secureSettings.getIntForUser(KEY_CHIP_STYLE, 0, UserHandle.USER_CURRENT)
 
-        val diEnabled = systemSettings.getIntForUser("status_bar_show_dynamic_island", 0, UserHandle.USER_CURRENT) == 1
+        val diEnabled = systemSettings.getIntForUser("status_bar_show_dynamic_island", 1, UserHandle.USER_CURRENT) == 1
         val ongoingEnabled = systemSettings.getIntForUser("status_bar_dynamic_island_ongoing_activities", 1, UserHandle.USER_CURRENT) == 1
         _isDynamicIslandOngoingActive.value = diEnabled && ongoingEnabled
 
